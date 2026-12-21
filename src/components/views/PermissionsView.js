@@ -234,7 +234,7 @@ export class PermissionsView extends LitElement {
         const status = this._status;
         if (!status) return html`<div class="unified-page"><div class="unified-wrap"><div class="page-title">Permissions</div></div></div>`;
 
-        const appName = status.responsibleApp?.name || 'Cheating Daddy';
+        const appName = status.responsibleApp?.name || 'Meeting Helper';
         const notMac = status.platform !== 'darwin';
 
         return html`

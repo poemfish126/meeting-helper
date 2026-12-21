@@ -1,3 +1,7 @@
+# Meeting Helper
+
+Meeting Helper is a fork of [Cheating Daddy](https://github.com/sohzm/cheating-daddy) (GPL-3.0) with Studio mode added. The upstream README follows.
+
 <img width="1299" height="424" alt="cd (1)" src="https://github.com/user-attachments/assets/b25fff4d-043d-4f38-9985-f832ae0d0f6e" />
 
 ## Recall.ai - API for desktop recording
