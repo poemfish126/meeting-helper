@@ -195,7 +195,7 @@ export class HistoryView extends LitElement {
 
             .message-row.user .message {
                 background: var(--accent);
-                color: var(--bg-app);
+                color: var(--btn-primary-text, #000);
                 border-bottom-right-radius: 4px;
             }
 

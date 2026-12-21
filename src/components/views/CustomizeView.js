@@ -183,6 +183,7 @@ export class CustomizeView extends LitElement {
         keybinds: { type: Object },
         googleSearchEnabled: { type: Boolean },
         backgroundTransparency: { type: Number },
+        windowOpacity: { type: Number },
         fontSize: { type: Number },
         theme: { type: String },
         onProfileChange: { type: Function },
@@ -212,6 +213,7 @@ export class CustomizeView extends LitElement {
         this.clearStatusMessage = '';
         this.clearStatusType = '';
         this.backgroundTransparency = 0.8;
+        this.windowOpacity = 1;
         this.fontSize = 20;
         this.audioMode = 'speaker_only';
         this.customPrompt = '';
@@ -228,7 +230,9 @@ export class CustomizeView extends LitElement {
             const [prefs, keybinds] = await Promise.all([cheatingDaddy.storage.getPreferences(), cheatingDaddy.storage.getKeybinds()]);
             this.googleSearchEnabled = prefs.googleSearchEnabled ?? true;
             this.backgroundTransparency = prefs.backgroundTransparency ?? 0.8;
-            this.fontSize = prefs.fontSize ?? 20;
+            this.windowOpacity = prefs.windowOpacity ?? 1;
+            // Older settings stored a name such as 'medium' instead of a pixel size
+            this.fontSize = Number.isFinite(Number(prefs.fontSize)) ? Number(prefs.fontSize) : 20;
             this.audioMode = prefs.audioMode ?? 'speaker_only';
             this.customPrompt = prefs.customPrompt ?? '';
             this.theme = prefs.theme ?? 'dark';
@@ -305,6 +309,7 @@ export class CustomizeView extends LitElement {
             scrollDown: isMac ? 'Cmd+Shift+Down' : 'Ctrl+Shift+Down',
             pushToTalk: 'Ctrl+Space',
             captureRegion: isMac ? 'Cmd+Shift+X' : 'Ctrl+Shift+X',
+            toggleTransparency: isMac ? 'Alt+Cmd+O' : 'Ctrl+Alt+O',
         };
     }
 
@@ -322,6 +327,7 @@ export class CustomizeView extends LitElement {
             { key: 'scrollUp', name: 'Scroll Response Up', description: 'Scroll response content upward' },
             { key: 'scrollDown', name: 'Scroll Response Down', description: 'Scroll response content downward' },
             { key: 'pushToTalk', name: 'Push to Talk', description: 'Ask a question by voice' },
+            { key: 'toggleTransparency', name: 'Toggle See-through', description: 'Switch between opaque and the window opacity below' },
             { key: 'captureRegion', name: 'Capture Region', description: 'Select an area of the screen and ask about it' },
         ];
     }
@@ -391,6 +397,11 @@ export class CustomizeView extends LitElement {
         await cheatingDaddy.storage.updatePreference('backgroundTransparency', this.backgroundTransparency);
         this.updateBackgroundAppearance();
         this.requestUpdate();
+    }
+
+    async handleWindowOpacityChange(e) {
+        const { ipcRenderer } = window.require('electron');
+        this.windowOpacity = await ipcRenderer.invoke('set-window-opacity', parseFloat(e.target.value));
     }
 
     updateBackgroundAppearance() {
@@ -492,6 +503,7 @@ export class CustomizeView extends LitElement {
                 audioMode: 'speaker_only',
                 fontSize: 20,
                 backgroundTransparency: 0.8,
+                windowOpacity: 1,
                 googleSearchEnabled: false,
                 theme: 'dark',
             };
@@ -514,6 +526,7 @@ export class CustomizeView extends LitElement {
             this.audioMode = defaults.audioMode;
             this.fontSize = defaults.fontSize;
             this.backgroundTransparency = defaults.backgroundTransparency;
+            if (window.require) this.windowOpacity = await window.require('electron').ipcRenderer.invoke('set-window-opacity', defaults.windowOpacity);
             this.googleSearchEnabled = defaults.googleSearchEnabled;
             this.customPrompt = defaults.customPrompt;
             this.theme = defaults.theme;
@@ -629,10 +642,11 @@ export class CustomizeView extends LitElement {
                     </div>
                     <div class="form-group slider-wrap">
                         <div class="slider-header">
-                            <label class="form-label">Background Transparency</label>
+                            <label class="form-label" for="background-opacity">Background Opacity</label>
                             <span class="slider-value">${Math.round(this.backgroundTransparency * 100)}%</span>
                         </div>
                         <input
+                            id="background-opacity"
                             class="slider-input"
                             type="range"
                             min="0"
@@ -641,6 +655,24 @@ export class CustomizeView extends LitElement {
                             .value=${this.backgroundTransparency}
                             @input=${this.handleBackgroundTransparencyChange}
                         />
+                        <div class="form-help">Only the background becomes see-through; text stays sharp.</div>
+                    </div>
+                    <div class="form-group slider-wrap">
+                        <div class="slider-header">
+                            <label class="form-label" for="window-opacity">Window Opacity</label>
+                            <span class="slider-value">${Math.round(this.windowOpacity * 100)}%</span>
+                        </div>
+                        <input
+                            id="window-opacity"
+                            class="slider-input"
+                            type="range"
+                            min="0.2"
+                            max="1"
+                            step="0.05"
+                            .value=${this.windowOpacity}
+                            @input=${this.handleWindowOpacityChange}
+                        />
+                        <div class="form-help">The whole window, text included, fades so you can read what is behind it.</div>
                     </div>
                     <div class="form-group slider-wrap">
                         <div class="slider-header">

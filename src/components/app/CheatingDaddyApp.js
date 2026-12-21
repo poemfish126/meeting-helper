@@ -30,7 +30,7 @@ export class CheatingDaddyApp extends LitElement {
             height: 100vh;
             overflow: hidden;
             border-radius: 12px;
-            background: var(--bg-app);
+            background: transparent; /* <body> paints the window background */
             color: var(--text-primary);
         }
 
@@ -252,7 +252,7 @@ export class CheatingDaddyApp extends LitElement {
             overflow: hidden;
             display: flex;
             flex-direction: column;
-            background: var(--bg-app);
+            background: transparent; /* <body> paints the window background */
         }
 
         /* Live mode top bar */
@@ -323,6 +323,17 @@ export class CheatingDaddyApp extends LitElement {
             white-space: nowrap;
         }
 
+        .opacity-control {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .opacity-control input {
+            width: 72px;
+            accent-color: var(--text-secondary);
+        }
+
         .live-bar-text.clickable {
             cursor: pointer;
             transition: color var(--transition);
@@ -350,7 +361,7 @@ export class CheatingDaddyApp extends LitElement {
             position: fixed;
             inset: 0;
             z-index: 100;
-            background: var(--bg-app);
+            background: transparent; /* <body> paints the window background */
         }
 
         ::-webkit-scrollbar {
@@ -396,6 +407,7 @@ export class CheatingDaddyApp extends LitElement {
         _studioState: { state: true },
         _studioSession: { state: true },
         _studioPreparing: { state: true },
+        _windowOpacity: { state: true },
     };
 
     constructor() {
@@ -426,6 +438,7 @@ export class CheatingDaddyApp extends LitElement {
         this._studioState = null;
         this._studioSession = emptyStudioSession();
         this._studioPreparing = null;
+        this._windowOpacity = 1;
 
         this._loadFromStorage();
         this._checkForUpdates();
@@ -464,6 +477,7 @@ export class CheatingDaddyApp extends LitElement {
             this.selectedScreenshotInterval = prefs.selectedScreenshotInterval || '5';
             this.selectedImageQuality = prefs.selectedImageQuality || 'medium';
             this.layoutMode = config.layout || 'normal';
+            this._windowOpacity = prefs.windowOpacity ?? 1;
 
             this._storageLoaded = true;
             this.requestUpdate();
@@ -486,6 +500,7 @@ export class CheatingDaddyApp extends LitElement {
                 this._isClickThrough = isEnabled;
             });
             ipcRenderer.on('reconnect-failed', (_, data) => this.addNewResponse(data.message));
+            ipcRenderer.on('window-opacity-changed', (_, opacity) => (this._windowOpacity = opacity));
             ipcRenderer.on('studio:event', (_, event) => this._handleStudioEvent(event));
             ipcRenderer.invoke('studio:get-state').then(result => {
                 if (result.success) this._studioState = result.data;
@@ -511,6 +526,7 @@ export class CheatingDaddyApp extends LitElement {
             ipcRenderer.removeAllListeners('reconnect-failed');
             ipcRenderer.removeAllListeners('whisper-downloading');
             ipcRenderer.removeAllListeners('local-ai-download-progress');
+            ipcRenderer.removeAllListeners('window-opacity-changed');
         }
     }
 
@@ -1069,6 +1085,21 @@ export class CheatingDaddyApp extends LitElement {
                     ${this.statusText ? html`<span class="live-bar-text">${this.statusText}</span>` : ''}
                     <span class="live-bar-text">${this.getElapsedTime()}</span>
                     ${this._isClickThrough ? html`<span class="live-bar-text">[click through]</span>` : ''}
+                    <label class="live-bar-text opacity-control" title="Window opacity">
+                        <span aria-hidden="true">◐</span>
+                        <input
+                            type="range"
+                            min="0.2"
+                            max="1"
+                            step="0.05"
+                            aria-label="Window opacity"
+                            .value=${this._windowOpacity}
+                            @input=${async event => {
+                                const { ipcRenderer } = window.require('electron');
+                                this._windowOpacity = await ipcRenderer.invoke('set-window-opacity', parseFloat(event.target.value));
+                            }}
+                        />
+                    </label>
                     <span class="live-bar-text clickable" @click=${() => this.handleHideToggle()}>[hide]</span>
                 </div>
             </div>

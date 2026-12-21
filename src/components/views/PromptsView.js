@@ -62,7 +62,7 @@ export class PromptsView extends LitElement {
             .button.primary {
                 background: var(--accent);
                 border-color: var(--accent);
-                color: var(--bg-app);
+                color: var(--btn-primary-text, #000);
             }
             .button:disabled {
                 opacity: 0.5;

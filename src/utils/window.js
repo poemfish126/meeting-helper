@@ -43,6 +43,7 @@ function createWindow(sendToRenderer, geminiSessionRef) {
     );
 
     mainWindow.setContentProtection(true);
+    applyWindowOpacity(mainWindow, storage.getPreferences().windowOpacity);
     if (process.platform === 'win32') {
         mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
         mainWindow.setAlwaysOnTop(true, 'screen-saver', 1);
@@ -93,6 +94,23 @@ function createWindow(sendToRenderer, geminiSessionRef) {
     return mainWindow;
 }
 
+const MIN_OPACITY = 0.2; // below this the window is too faint to find again
+let seeThrough = false; // toggled by the shortcut, not saved
+
+function applyWindowOpacity(window, value) {
+    const opacity = Math.min(1, Math.max(MIN_OPACITY, Number(value) || 1));
+    if (!window.isDestroyed()) window.setOpacity(opacity); // no effect on Linux
+    return opacity;
+}
+
+// The shortcut switches between fully opaque and the saved opacity (60% if none is saved).
+function toggleSeeThrough(window, sendToRenderer) {
+    const saved = Number(storage.getPreferences().windowOpacity) || 1;
+    seeThrough = !seeThrough;
+    const opacity = applyWindowOpacity(window, seeThrough ? (saved < 1 ? saved : 0.6) : 1);
+    sendToRenderer('window-opacity-changed', opacity);
+}
+
 function getDefaultKeybinds() {
     const isMac = process.platform === 'darwin';
     return {
@@ -110,6 +128,7 @@ function getDefaultKeybinds() {
         emergencyErase: isMac ? 'Cmd+Shift+E' : 'Ctrl+Shift+E',
         pushToTalk: 'Ctrl+Space',
         captureRegion: isMac ? 'Cmd+Shift+X' : 'Ctrl+Shift+X',
+        toggleTransparency: isMac ? 'Alt+Cmd+O' : 'Ctrl+Alt+O',
     };
 }
 
@@ -272,6 +291,15 @@ function updateGlobalShortcuts(customKeybinds, mainWindow, sendToRenderer, gemin
         }
     }
 
+    if (keybinds.toggleTransparency) {
+        try {
+            const registered = globalShortcut.register(keybinds.toggleTransparency, () => toggleSeeThrough(mainWindow, sendToRenderer));
+            console.log(registered ? `Registered toggleTransparency: ${keybinds.toggleTransparency}` : `Could not register toggleTransparency: ${keybinds.toggleTransparency} is in use`);
+        } catch (error) {
+            console.error(`Failed to register toggleTransparency (${keybinds.toggleTransparency}):`, error);
+        }
+    }
+
     for (const action of ['pushToTalk', 'captureRegion']) {
         if (!keybinds[action]) continue;
         try {
@@ -327,6 +355,13 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
         }
     });
 
+    ipcMain.handle('set-window-opacity', (event, value) => {
+        seeThrough = false;
+        const opacity = applyWindowOpacity(mainWindow, value);
+        storage.updatePreference('windowOpacity', opacity);
+        return opacity;
+    });
+
     ipcMain.handle('window-minimize', () => {
         if (!mainWindow.isDestroyed()) {
             mainWindow.minimize();
@@ -363,4 +398,5 @@ module.exports = {
     getDefaultKeybinds,
     updateGlobalShortcuts,
     setupWindowIpcHandlers,
+    toggleSeeThrough,
 };

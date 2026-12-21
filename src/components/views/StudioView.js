@@ -162,7 +162,7 @@ export class StudioView extends LitElement {
             height: 36px;
             background: var(--accent);
             border-color: var(--accent);
-            color: var(--bg-app);
+            color: var(--btn-primary-text, #000);
             font-weight: var(--font-weight-medium);
         }
         .send:hover {

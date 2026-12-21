@@ -17,7 +17,7 @@ export const unifiedPageStyles = css`
         height: 100%;
         overflow-y: auto;
         padding: var(--space-lg);
-        background: var(--bg-app);
+        background: transparent;
     }
 
     .unified-wrap {
