@@ -1,31 +1,45 @@
 // The single source of default shortcuts. The renderer asks for them over IPC.
 //
-// One-step actions use Command+Control+Shift (Ctrl+Alt+Shift elsewhere) with a number key.
-// 3 and 4 are skipped: on macOS, Command+Control+Shift+3/4 copy a screenshot to the clipboard.
-// Moving, scrolling and the emergency erase keep their own keys: arrows read better than
-// numbers, and erasing everything should not sit next to everyday shortcuts.
+// Two groups, each with its own modifiers:
+//   Assistant (Command+Control+Shift): asking, listening, reading answers
+//   Window (Command+Option+Shift): showing, moving and fading the window
+// Number keys for one-step actions, arrow keys for directions. In the assistant group 3 and 4
+// are skipped: on macOS, Command+Control+Shift+3/4 copy a screenshot to the clipboard.
+const GROUPS = {
+    assistant: { name: 'Assistant', mac: 'Cmd+Ctrl+Shift', other: 'Ctrl+Alt+Shift' },
+    window: { name: 'Window', mac: 'Cmd+Alt+Shift', other: 'Ctrl+Shift' },
+};
+
 const ACTIONS = [
-    { key: 'nextStep', name: 'Start Session / Ask About Screen', digit: '1' },
-    { key: 'toggleVisibility', name: 'Show or Hide Window', digit: '2' },
-    { key: 'captureRegion', name: 'Capture Region', digit: '5' },
-    { key: 'pushToTalk', name: 'Push to Talk', digit: '6' },
-    { key: 'previousResponse', name: 'Previous Response', digit: '7' },
-    { key: 'nextResponse', name: 'Next Response', digit: '8' },
-    { key: 'toggleClickThrough', name: 'Toggle Click-through', digit: '9' },
-    { key: 'toggleTransparency', name: 'Toggle See-through', digit: '0' },
-    { key: 'moveUp', name: 'Move Window Up', mac: 'Alt+Up', other: 'Ctrl+Up' },
-    { key: 'moveDown', name: 'Move Window Down', mac: 'Alt+Down', other: 'Ctrl+Down' },
-    { key: 'moveLeft', name: 'Move Window Left', mac: 'Alt+Left', other: 'Ctrl+Left' },
-    { key: 'moveRight', name: 'Move Window Right', mac: 'Alt+Right', other: 'Ctrl+Right' },
-    { key: 'scrollUp', name: 'Scroll Response Up', mac: 'Cmd+Shift+Up', other: 'Ctrl+Shift+Up' },
-    { key: 'scrollDown', name: 'Scroll Response Down', mac: 'Cmd+Shift+Down', other: 'Ctrl+Shift+Down' },
-    { key: 'emergencyErase', name: 'Emergency Erase (deletes all data and quits)', mac: 'Cmd+Shift+E', other: 'Ctrl+Shift+E' },
+    { key: 'nextStep', group: 'assistant', name: 'Start Session / Ask About Screen', button: '1' },
+    { key: 'captureRegion', group: 'assistant', name: 'Capture Region', button: '2' },
+    { key: 'pushToTalk', group: 'assistant', name: 'Push to Talk', button: '5' },
+    { key: 'previousResponse', group: 'assistant', name: 'Previous Response', button: '6' },
+    { key: 'nextResponse', group: 'assistant', name: 'Next Response', button: '7' },
+    { key: 'scrollUp', group: 'assistant', name: 'Scroll Response Up', button: 'Up' },
+    { key: 'scrollDown', group: 'assistant', name: 'Scroll Response Down', button: 'Down' },
+    { key: 'toggleVisibility', group: 'window', name: 'Show or Hide Window', button: '1' },
+    { key: 'toggleClickThrough', group: 'window', name: 'Toggle Click-through', button: '2' },
+    { key: 'toggleTransparency', group: 'window', name: 'Toggle See-through', button: '3' },
+    { key: 'moveUp', group: 'window', name: 'Move Window Up', button: 'Up' },
+    { key: 'moveDown', group: 'window', name: 'Move Window Down', button: 'Down' },
+    { key: 'moveLeft', group: 'window', name: 'Move Window Left', button: 'Left' },
+    { key: 'moveRight', group: 'window', name: 'Move Window Right', button: 'Right' },
+    // A letter, away from the number keys, because it deletes everything
+    { key: 'emergencyErase', group: 'window', name: 'Emergency Erase (deletes all data and quits)', button: 'E' },
 ];
 
 function getDefaultKeybinds(platform = process.platform) {
-    const isMac = platform === 'darwin';
-    const modifiers = isMac ? 'Cmd+Ctrl+Shift' : 'Ctrl+Alt+Shift';
-    return Object.fromEntries(ACTIONS.map(action => [action.key, action.digit ? `${modifiers}+${action.digit}` : isMac ? action.mac : action.other]));
+    const modifiers = group => (platform === 'darwin' ? GROUPS[group].mac : GROUPS[group].other);
+    return Object.fromEntries(ACTIONS.map(action => [action.key, `${modifiers(action.group)}+${action.button}`]));
 }
 
-module.exports = { ACTIONS, getDefaultKeybinds };
+function describeActions(platform = process.platform) {
+    return ACTIONS.map(({ key, name, group }) => ({
+        key,
+        name,
+        group: `${GROUPS[group].name} (${platform === 'darwin' ? GROUPS[group].mac : GROUPS[group].other})`,
+    }));
+}
+
+module.exports = { ACTIONS, GROUPS, getDefaultKeybinds, describeActions };

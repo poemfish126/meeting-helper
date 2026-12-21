@@ -1,7 +1,7 @@
 const { BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
 const path = require('node:path');
 const storage = require('../storage');
-const { ACTIONS, getDefaultKeybinds: defaultKeybinds } = require('./keybinds');
+const { describeActions, getDefaultKeybinds: defaultKeybinds } = require('./keybinds');
 
 let mouseEventsIgnored = false;
 
@@ -348,7 +348,7 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
 
     // Synchronous, so settings pages can render the defaults straight away
     ipcMain.on('get-keybind-config', event => {
-        event.returnValue = { defaults: getDefaultKeybinds(), actions: ACTIONS.map(({ key, name }) => ({ key, name })) };
+        event.returnValue = { defaults: getDefaultKeybinds(), actions: describeActions() };
     });
 
     ipcMain.handle('window-minimize', () => {

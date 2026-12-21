@@ -132,7 +132,8 @@ export class HelpView extends LitElement {
     }
 
     render() {
-        const shortcutRows = this.getKeybindConfig().actions.map(action => [action.name, this.keybinds[action.key]]);
+        const actions = this.getKeybindConfig().actions;
+        const groups = [...new Set(actions.map(action => action.group))];
 
         return html`
             <div class="unified-page">
@@ -148,17 +149,25 @@ export class HelpView extends LitElement {
                         </div>
                     </section>
 
-                    <section class="surface">
-                        <div class="surface-title">Keyboard Shortcuts</div>
-                        <div class="shortcut-grid">
-                            ${shortcutRows.map(([label, keys]) => html`
-                                <div class="shortcut-row">
-                                    <span class="shortcut-label">${label}</span>
-                                    <span class="shortcut-keys">${this._formatKeybind(keys)}</span>
+                    ${groups.map(
+                        group => html`
+                            <section class="surface">
+                                <div class="surface-title">Shortcuts: ${group}</div>
+                                <div class="shortcut-grid">
+                                    ${actions
+                                        .filter(action => action.group === group)
+                                        .map(
+                                            action => html`
+                                                <div class="shortcut-row">
+                                                    <span class="shortcut-label">${action.name}</span>
+                                                    <span class="shortcut-keys">${this._formatKeybind(this.keybinds[action.key])}</span>
+                                                </div>
+                                            `
+                                        )}
                                 </div>
-                            `)}
-                        </div>
-                    </section>
+                            </section>
+                        `
+                    )}
                 </div>
             </div>
         `;

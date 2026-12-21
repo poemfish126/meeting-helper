@@ -123,6 +123,14 @@ export class CustomizeView extends LitElement {
                 border-bottom: none;
             }
 
+            .keybind-group {
+                margin-top: var(--space-md);
+                padding-bottom: var(--space-xs);
+                font-size: var(--font-size-xs);
+                font-weight: var(--font-weight-semibold);
+                color: var(--text-secondary);
+            }
+
             .keybind-name {
                 color: var(--text-secondary);
                 font-size: var(--font-size-sm);
@@ -681,7 +689,8 @@ export class CustomizeView extends LitElement {
         return html`
             <section class="surface">
                 <div class="surface-title">Keyboard Shortcuts</div>
-                ${this.getKeybindActions().map(action => html`
+                ${this.getKeybindActions().map((action, index, actions) => html`
+                    ${index === 0 || actions[index - 1].group !== action.group ? html`<div class="keybind-group">${action.group}</div>` : ''}
                     <div class="keybind-row">
                         <span class="keybind-name">${action.name}</span>
                         <input
