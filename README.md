@@ -75,7 +75,7 @@ It works with Zoom, Google Meet, Microsoft Teams and any other app that plays au
 Choose **Use Studio (any provider)** on the Home page.
 
 - **Listen:** transcribes the microphone and system audio separately, answers when asked a question or after a pause, and saves the transcript and meeting notes to History.
-- **Ask:** type, talk (`Ctrl+Space`: press to speak, a pause or a second press sends), or ask about the whole screen or a selected region (`Cmd/Ctrl+Shift+X`).
+- **Ask:** type, talk (`Cmd+Ctrl+Shift+6`: press to speak, a pause or a second press sends), or ask about the whole screen (`Cmd+Ctrl+Shift+1`) or a selected region (`Cmd+Ctrl+Shift+5`). On Windows and Linux use `Ctrl+Alt+Shift` instead of `Cmd+Ctrl+Shift`.
 - **Providers:** OpenAI, Claude, Gemini, Grok, Mistral, Cohere, Perplexity, Groq, OpenRouter, Ollama, any OpenAI-compatible server, any REST API through a cURL command, and the Claude Code, Codex, Gemini and Qwen Code command-line tools.
 - **Prompts and files:** presets and your own prompts, each with its own PDF, Word, text or image files. Reading scans and images (OCR) needs macOS.
 

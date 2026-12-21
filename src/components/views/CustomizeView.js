@@ -293,43 +293,16 @@ export class CustomizeView extends LitElement {
         ];
     }
 
+    getKeybindConfig() {
+        return window.require('electron').ipcRenderer.sendSync('get-keybind-config');
+    }
+
     getDefaultKeybinds() {
-        const isMac = cheatingDaddy.isMacOS || navigator.platform.includes('Mac');
-        return {
-            moveUp: isMac ? 'Alt+Up' : 'Ctrl+Up',
-            moveDown: isMac ? 'Alt+Down' : 'Ctrl+Down',
-            moveLeft: isMac ? 'Alt+Left' : 'Ctrl+Left',
-            moveRight: isMac ? 'Alt+Right' : 'Ctrl+Right',
-            toggleVisibility: isMac ? 'Cmd+\\' : 'Ctrl+\\',
-            toggleClickThrough: isMac ? 'Cmd+M' : 'Ctrl+M',
-            nextStep: isMac ? 'Cmd+Enter' : 'Ctrl+Enter',
-            previousResponse: isMac ? 'Cmd+[' : 'Ctrl+[',
-            nextResponse: isMac ? 'Cmd+]' : 'Ctrl+]',
-            scrollUp: isMac ? 'Cmd+Shift+Up' : 'Ctrl+Shift+Up',
-            scrollDown: isMac ? 'Cmd+Shift+Down' : 'Ctrl+Shift+Down',
-            pushToTalk: 'Ctrl+Space',
-            captureRegion: isMac ? 'Cmd+Shift+X' : 'Ctrl+Shift+X',
-            toggleTransparency: isMac ? 'Alt+Cmd+O' : 'Ctrl+Alt+O',
-        };
+        return this.getKeybindConfig().defaults;
     }
 
     getKeybindActions() {
-        return [
-            { key: 'moveUp', name: 'Move Window Up', description: 'Move the app window up' },
-            { key: 'moveDown', name: 'Move Window Down', description: 'Move the app window down' },
-            { key: 'moveLeft', name: 'Move Window Left', description: 'Move the app window left' },
-            { key: 'moveRight', name: 'Move Window Right', description: 'Move the app window right' },
-            { key: 'toggleVisibility', name: 'Toggle Visibility', description: 'Show or hide the app window' },
-            { key: 'toggleClickThrough', name: 'Toggle Click-through', description: 'Enable or disable click-through mode' },
-            { key: 'nextStep', name: 'Ask Next Step', description: 'Take screenshot and ask for next step' },
-            { key: 'previousResponse', name: 'Previous Response', description: 'Move to previous AI response' },
-            { key: 'nextResponse', name: 'Next Response', description: 'Move to next AI response' },
-            { key: 'scrollUp', name: 'Scroll Response Up', description: 'Scroll response content upward' },
-            { key: 'scrollDown', name: 'Scroll Response Down', description: 'Scroll response content downward' },
-            { key: 'pushToTalk', name: 'Push to Talk', description: 'Ask a question by voice' },
-            { key: 'toggleTransparency', name: 'Toggle See-through', description: 'Switch between opaque and the window opacity below' },
-            { key: 'captureRegion', name: 'Capture Region', description: 'Select an area of the screen and ask about it' },
-        ];
+        return this.getKeybindConfig().actions;
     }
 
     async saveKeybinds() {
@@ -462,8 +435,18 @@ export class CustomizeView extends LitElement {
             case 'Backslash':
                 mainKey = '\\';
                 break;
+            case 'BracketLeft':
+                mainKey = '[';
+                break;
+            case 'BracketRight':
+                mainKey = ']';
+                break;
             default:
-                if (e.key.length === 1) mainKey = e.key.toUpperCase();
+                // Use the physical key: with Shift or Option held, e.key is a symbol ("!" for 1, "ø" for O)
+                if (/^Digit\d$/.test(e.code)) mainKey = e.code.slice(5);
+                else if (/^Key[A-Z]$/.test(e.code)) mainKey = e.code.slice(3);
+                else if (/^Numpad\d$/.test(e.code)) mainKey = `num${e.code.slice(6)}`;
+                else if (e.key.length === 1) mainKey = e.key.toUpperCase();
                 break;
         }
 

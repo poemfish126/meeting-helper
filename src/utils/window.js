@@ -1,6 +1,7 @@
 const { BrowserWindow, globalShortcut, ipcMain, screen } = require('electron');
 const path = require('node:path');
 const storage = require('../storage');
+const { ACTIONS, getDefaultKeybinds: defaultKeybinds } = require('./keybinds');
 
 let mouseEventsIgnored = false;
 
@@ -112,24 +113,7 @@ function toggleSeeThrough(window, sendToRenderer) {
 }
 
 function getDefaultKeybinds() {
-    const isMac = process.platform === 'darwin';
-    return {
-        moveUp: isMac ? 'Alt+Up' : 'Ctrl+Up',
-        moveDown: isMac ? 'Alt+Down' : 'Ctrl+Down',
-        moveLeft: isMac ? 'Alt+Left' : 'Ctrl+Left',
-        moveRight: isMac ? 'Alt+Right' : 'Ctrl+Right',
-        toggleVisibility: isMac ? 'Cmd+\\' : 'Ctrl+\\',
-        toggleClickThrough: isMac ? 'Cmd+M' : 'Ctrl+M',
-        nextStep: isMac ? 'Cmd+Enter' : 'Ctrl+Enter',
-        previousResponse: isMac ? 'Cmd+[' : 'Ctrl+[',
-        nextResponse: isMac ? 'Cmd+]' : 'Ctrl+]',
-        scrollUp: isMac ? 'Cmd+Shift+Up' : 'Ctrl+Shift+Up',
-        scrollDown: isMac ? 'Cmd+Shift+Down' : 'Ctrl+Shift+Down',
-        emergencyErase: isMac ? 'Cmd+Shift+E' : 'Ctrl+Shift+E',
-        pushToTalk: 'Ctrl+Space',
-        captureRegion: isMac ? 'Cmd+Shift+X' : 'Ctrl+Shift+X',
-        toggleTransparency: isMac ? 'Alt+Cmd+O' : 'Ctrl+Alt+O',
-    };
+    return defaultKeybinds();
 }
 
 function updateGlobalShortcuts(customKeybinds, mainWindow, sendToRenderer, geminiSessionRef) {
@@ -360,6 +344,11 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
         const opacity = applyWindowOpacity(mainWindow, value);
         storage.updatePreference('windowOpacity', opacity);
         return opacity;
+    });
+
+    // Synchronous, so settings pages can render the defaults straight away
+    ipcMain.on('get-keybind-config', event => {
+        event.returnValue = { defaults: getDefaultKeybinds(), actions: ACTIONS.map(({ key, name }) => ({ key, name })) };
     });
 
     ipcMain.handle('window-minimize', () => {
