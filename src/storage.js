@@ -32,6 +32,7 @@ const DEFAULT_PREFERENCES = {
     fontSize: 20,
     backgroundTransparency: 0.8,
     windowOpacity: 1,
+    checkPermissionsOnStartup: true,
     googleSearchEnabled: false,
     localLlmModel: 'unsloth/Qwen3.5-4B-GGUF:Q4_K_M',
     whisperModel: 'tiny.en',

@@ -6,6 +6,7 @@ const { app, BrowserWindow, shell, ipcMain } = require('electron');
 const { createWindow, updateGlobalShortcuts } = require('./utils/window');
 const { setupGeminiIpcHandlers, stopMacOSAudioCapture, sendToRenderer } = require('./utils/gemini');
 const { setupStudioIpcHandlers, shutdown: shutdownStudio } = require('./studio');
+const { setupPermissionIpcHandlers } = require('./utils/permissions');
 const storage = require('./storage');
 
 const geminiSessionRef = { current: null };
@@ -31,6 +32,7 @@ app.whenReady().then(async () => {
     setupStorageIpcHandlers();
     setupGeneralIpcHandlers();
     setupStudioIpcHandlers();
+    setupPermissionIpcHandlers();
 });
 
 app.on('window-all-closed', () => {

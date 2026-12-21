@@ -10,6 +10,7 @@ import { FeedbackView } from '../views/FeedbackView.js';
 import { StudioView } from '../views/StudioView.js';
 import { StudioSettingsView } from '../views/StudioSettingsView.js';
 import { PromptsView } from '../views/PromptsView.js';
+import { PermissionsView } from '../views/PermissionsView.js';
 
 const emptyStudioSession = () => ({ transcript: [], answers: [], speaking: {}, ptt: false, notice: '' });
 
@@ -495,6 +496,7 @@ export class CheatingDaddyApp extends LitElement {
 
             this._storageLoaded = true;
             this.requestUpdate();
+            if (config.onboarded) this._checkPermissions(prefs);
         } catch (error) {
             console.error('Error loading from storage:', error);
             this._storageLoaded = true;
@@ -817,6 +819,18 @@ export class CheatingDaddyApp extends LitElement {
 
     handleOnboardingComplete() {
         this.currentView = 'main';
+        cheatingDaddy.storage.getPreferences().then(prefs => this._checkPermissions(prefs));
+    }
+
+    // On launch, open the Permissions page when macOS has not allowed the microphone or screen recording.
+    async _checkPermissions(prefs) {
+        if (!window.require || prefs.checkPermissionsOnStartup === false) return;
+        try {
+            const status = await window.require('electron').ipcRenderer.invoke('permissions:status');
+            if (!status.allGranted && this.currentView === 'main') this.currentView = 'permissions';
+        } catch (error) {
+            console.error('Permission check failed:', error);
+        }
     }
 
     updated(changedProperties) {
@@ -903,6 +917,9 @@ export class CheatingDaddyApp extends LitElement {
 
             case 'feedback':
                 return html`<feedback-view></feedback-view>`;
+
+            case 'permissions':
+                return html`<permissions-view .onDone=${() => this.navigate('main')}></permissions-view>`;
 
             case 'help':
                 return html`<help-view .onExternalLinkClick=${url => this.handleExternalLinkClick(url)}></help-view>`;
@@ -1006,6 +1023,20 @@ export class CheatingDaddyApp extends LitElement {
                         <path d="M18 4a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-5l-5 3v-3H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM9.5 9h.01m4.99 0h.01" />
                         <path d="M9.5 13a3.5 3.5 0 0 0 5 0" />
                     </g>
+                </svg>`,
+            },
+            {
+                id: 'permissions',
+                label: 'Permissions',
+                icon: html`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
+                    <path
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9c-4.6-.7-8-4.5-8-9V6zm-3 9l2 2l4-4"
+                    />
                 </svg>`,
             },
             {
