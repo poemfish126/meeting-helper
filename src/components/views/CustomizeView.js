@@ -303,6 +303,8 @@ export class CustomizeView extends LitElement {
             nextResponse: isMac ? 'Cmd+]' : 'Ctrl+]',
             scrollUp: isMac ? 'Cmd+Shift+Up' : 'Ctrl+Shift+Up',
             scrollDown: isMac ? 'Cmd+Shift+Down' : 'Ctrl+Shift+Down',
+            pushToTalk: 'Ctrl+Space',
+            captureRegion: isMac ? 'Cmd+Shift+X' : 'Ctrl+Shift+X',
         };
     }
 
@@ -319,6 +321,8 @@ export class CustomizeView extends LitElement {
             { key: 'nextResponse', name: 'Next Response', description: 'Move to next AI response' },
             { key: 'scrollUp', name: 'Scroll Response Up', description: 'Scroll response content upward' },
             { key: 'scrollDown', name: 'Scroll Response Down', description: 'Scroll response content downward' },
+            { key: 'pushToTalk', name: 'Push to Talk', description: 'Ask a question by voice' },
+            { key: 'captureRegion', name: 'Capture Region', description: 'Select an area of the screen and ask about it' },
         ];
     }
 

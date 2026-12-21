@@ -59,8 +59,14 @@ let reconnectAttempts = 0;
 const MAX_RECONNECT_ATTEMPTS = 3;
 const RECONNECT_DELAY = 2000;
 
+// When set, captured audio goes here as (speaker, pcm) instead of to the built-in modes.
+let audioSink = null;
+function setAudioSink(sink) {
+    audioSink = sink;
+}
+
 function sendToRenderer(channel, data) {
-    const windows = BrowserWindow.getAllWindows();
+    const windows = BrowserWindow.getAllWindows().filter(window => !window.isStudioOverlay);
     if (windows.length > 0) {
         windows[0].webContents.send(channel, data);
     }
@@ -919,7 +925,9 @@ async function startMacOSAudioCapture(geminiSessionRef) {
 
             const monoChunk = CHANNELS === 2 ? convertStereoToMono(chunk) : chunk;
 
-            if (currentProviderMode === 'cloud') {
+            if (audioSink) {
+                audioSink('them', monoChunk);
+            } else if (currentProviderMode === 'cloud') {
                 sendCloudAudio(monoChunk);
             } else if (currentProviderMode === 'local') {
                 getLocalAi().processLocalAudio(monoChunk);
@@ -1100,6 +1108,10 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
     });
 
     ipcMain.handle('send-audio-content', async (event, { data, mimeType }) => {
+        if (audioSink) {
+            audioSink('them', Buffer.from(data, 'base64'));
+            return { success: true };
+        }
         if (currentProviderMode === 'cloud') {
             try {
                 const pcmBuffer = Buffer.from(data, 'base64');
@@ -1135,6 +1147,10 @@ function setupGeminiIpcHandlers(geminiSessionRef) {
 
     // Handle microphone audio on a separate channel
     ipcMain.handle('send-mic-audio-content', async (event, { data, mimeType }) => {
+        if (audioSink) {
+            audioSink('me', Buffer.from(data, 'base64'));
+            return { success: true };
+        }
         if (currentProviderMode === 'cloud') {
             try {
                 const pcmBuffer = Buffer.from(data, 'base64');
@@ -1351,6 +1367,7 @@ module.exports = {
     getEnabledTools,
     getStoredSetting,
     sendToRenderer,
+    setAudioSink,
     initializeNewSession,
     saveConversationTurn,
     getCurrentSessionData,

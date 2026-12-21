@@ -103,7 +103,8 @@ function writeJsonFile(filePath, data) {
         if (!fs.existsSync(dir)) {
             fs.mkdirSync(dir, { recursive: true });
         }
-        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
+        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 });
+        fs.chmodSync(filePath, 0o600); // keys and transcripts: owner only, also for files that already existed
         return true;
     } catch (error) {
         console.error(`Error writing ${filePath}:`, error.message);
@@ -410,6 +411,10 @@ function saveSession(sessionId, data) {
         // Conversation data
         conversationHistory: data.conversationHistory || existingSession?.conversationHistory || [],
         screenAnalysisHistory: data.screenAnalysisHistory || existingSession?.screenAnalysisHistory || [],
+        // Studio sessions
+        promptName: data.promptName || existingSession?.promptName || null,
+        transcript: data.transcript || existingSession?.transcript || [],
+        notes: data.notes || existingSession?.notes || '',
     };
     return writeJsonFile(sessionPath, sessionData);
 }
@@ -447,6 +452,9 @@ function getAllSessions() {
                         lastUpdated: data.lastUpdated,
                         messageCount: data.conversationHistory?.length || 0,
                         screenAnalysisCount: data.screenAnalysisHistory?.length || 0,
+                        transcriptCount: data.transcript?.length || 0,
+                        hasNotes: Boolean(data.notes),
+                        promptName: data.promptName || null,
                         profile: data.profile || null,
                         customPrompt: data.customPrompt || null,
                     };

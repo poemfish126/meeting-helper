@@ -66,6 +66,10 @@ function createWindow(sendToRenderer, geminiSessionRef) {
         }
     }
 
+    // The renderer has Node access, so it must never leave the bundled page.
+    mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    mainWindow.webContents.on('will-navigate', event => event.preventDefault());
+
     mainWindow.loadFile(path.join(__dirname, '../index.html'));
 
     // After window is created, initialize keybinds
@@ -104,10 +108,14 @@ function getDefaultKeybinds() {
         scrollUp: isMac ? 'Cmd+Shift+Up' : 'Ctrl+Shift+Up',
         scrollDown: isMac ? 'Cmd+Shift+Down' : 'Ctrl+Shift+Down',
         emergencyErase: isMac ? 'Cmd+Shift+E' : 'Ctrl+Shift+E',
+        pushToTalk: 'Ctrl+Space',
+        captureRegion: isMac ? 'Cmd+Shift+X' : 'Ctrl+Shift+X',
     };
 }
 
-function updateGlobalShortcuts(keybinds, mainWindow, sendToRenderer, geminiSessionRef) {
+function updateGlobalShortcuts(customKeybinds, mainWindow, sendToRenderer, geminiSessionRef) {
+    // The settings page does not know every action, so missing ones fall back to the defaults.
+    const keybinds = { ...getDefaultKeybinds(), ...customKeybinds };
     console.log('Updating global shortcuts with:', keybinds);
 
     // Unregister all existing shortcuts
@@ -264,11 +272,22 @@ function updateGlobalShortcuts(keybinds, mainWindow, sendToRenderer, geminiSessi
         }
     }
 
+    for (const action of ['pushToTalk', 'captureRegion']) {
+        if (!keybinds[action]) continue;
+        try {
+            const registered = globalShortcut.register(keybinds[action], () => require('../studio').handleShortcut(action));
+            console.log(registered ? `Registered ${action}: ${keybinds[action]}` : `Could not register ${action}: ${keybinds[action]} is in use`);
+        } catch (error) {
+            console.error(`Failed to register ${action} (${keybinds[action]}):`, error);
+        }
+    }
+
     // Register emergency erase shortcut
     if (keybinds.emergencyErase) {
         try {
             globalShortcut.register(keybinds.emergencyErase, () => {
                 console.log('Emergency Erase triggered!');
+                require('../studio').shutdown();
                 if (mainWindow && !mainWindow.isDestroyed()) {
                     mainWindow.hide();
 
@@ -295,7 +314,7 @@ function updateGlobalShortcuts(keybinds, mainWindow, sendToRenderer, geminiSessi
 function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
     ipcMain.on('view-changed', (event, view) => {
         if (!mainWindow.isDestroyed()) {
-            const isLiveMode = view === 'assistant';
+            const isLiveMode = view === 'assistant' || view === 'studio-live';
 
             if (process.platform !== 'win32') {
                 mainWindow.setAlwaysOnTop(isLiveMode);

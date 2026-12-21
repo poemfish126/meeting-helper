@@ -9,6 +9,7 @@
         "package": "electron-forge package",
         "make": "electron-forge make",
         "publish": "electron-forge publish",
+        "test": "node --test test/",
         "lint": "echo \"No linting configured\""
     },
     "keywords": [
@@ -32,8 +33,11 @@
     },
     "license": "GPL-3.0",
     "dependencies": {
+        "@anthropic-ai/sdk": "^1.23.0",
         "@google/genai": "^1.2.0",
         "electron-squirrel-startup": "^1.0.1",
+        "mammoth": "^1.13.1",
+        "unpdf": "^3.1.0",
         "ws": "^8.19.0"
     },
     "devDependencies": {

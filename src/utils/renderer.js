@@ -6,6 +6,7 @@ let screenshotInterval = null;
 let audioContext = null;
 let audioProcessor = null;
 let micAudioProcessor = null;
+let micCapture = null; // { stream, context } of the running microphone
 let audioBuffer = [];
 const SAMPLE_RATE = 24000;
 const AUDIO_CHUNK_DURATION = 0.1; // seconds
@@ -397,8 +398,9 @@ function setupLinuxMicProcessing(micStream) {
     micSource.connect(micProcessor);
     micProcessor.connect(micAudioContext.destination);
 
-    // Store processor reference for cleanup
+    // Store references for cleanup
     micAudioProcessor = micProcessor;
+    micCapture = { stream: micStream, context: micAudioContext };
 }
 
 function setupLinuxSystemAudioProcessing() {
@@ -680,6 +682,12 @@ function stopCapture() {
         micAudioProcessor.disconnect();
         micAudioProcessor = null;
     }
+    // Without this the microphone stays open after the session ends
+    if (micCapture) {
+        micCapture.stream.getTracks().forEach(track => track.stop());
+        micCapture.context.close();
+        micCapture = null;
+    }
 
     if (audioContext) {
         audioContext.close();
@@ -779,7 +787,9 @@ function handleShortcut(shortcutKey) {
     if (shortcutKey === 'ctrl+enter' || shortcutKey === 'cmd+enter') {
         if (currentView === 'main') {
             cheatingDaddy.element().handleStart();
-        } else {
+        } else if (currentView === 'studio-live') {
+            cheatingDaddy.studio.call('ask', { kind: 'screen' });
+        } else if (currentView === 'assistant') {
             captureManualScreenshot();
         }
     }

@@ -5,6 +5,7 @@ if (require('electron-squirrel-startup')) {
 const { app, BrowserWindow, shell, ipcMain } = require('electron');
 const { createWindow, updateGlobalShortcuts } = require('./utils/window');
 const { setupGeminiIpcHandlers, stopMacOSAudioCapture, sendToRenderer } = require('./utils/gemini');
+const { setupStudioIpcHandlers, shutdown: shutdownStudio } = require('./studio');
 const storage = require('./storage');
 
 const geminiSessionRef = { current: null };
@@ -29,6 +30,7 @@ app.whenReady().then(async () => {
     setupGeminiIpcHandlers(geminiSessionRef);
     setupStorageIpcHandlers();
     setupGeneralIpcHandlers();
+    setupStudioIpcHandlers();
 });
 
 app.on('window-all-closed', () => {
@@ -39,6 +41,7 @@ app.on('window-all-closed', () => {
 });
 
 app.on('before-quit', () => {
+    shutdownStudio();
     stopMacOSAudioCapture();
     require('./utils/localai').closeLocalSession();
 });
@@ -277,6 +280,10 @@ function setupGeneralIpcHandlers() {
 
     ipcMain.handle('open-external', async (event, url) => {
         try {
+            const { protocol } = new URL(url);
+            if (protocol !== 'https:' && protocol !== 'http:') {
+                return { success: false, error: `Refusing to open ${protocol} URL` };
+            }
             await shell.openExternal(url);
             return { success: true };
         } catch (error) {

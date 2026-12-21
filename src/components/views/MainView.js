@@ -692,6 +692,10 @@ export class MainView extends LitElement {
         whisperDownloading: { type: Boolean },
         downloadProgress: { type: Object },
         onCancelDownload: { type: Function },
+        studioState: { type: Object },
+        studioPreparing: { type: Object },
+        studioNotice: { type: String },
+        onNavigate: { type: Function },
         // Internal state
         _mode: { state: true },
         _token: { state: true },
@@ -1020,7 +1024,7 @@ export class MainView extends LitElement {
     // ── Start ──
 
     _handleStart() {
-        if (this.isInitializing || this.downloadProgress.active) return;
+        if (this.isInitializing || this.downloadProgress.active || this.studioPreparing) return;
 
         if (this._mode === 'byok') {
             if (!this._geminiKey.trim()) {
@@ -1038,7 +1042,7 @@ export class MainView extends LitElement {
     }
 
     triggerApiKeyError() {
-        this._keyError = this._mode !== 'local';
+        this._keyError = this._mode === 'byok';
         this.requestUpdate();
         setTimeout(() => {
             this._tokenError = false;
@@ -1238,6 +1242,58 @@ export class MainView extends LitElement {
             <!-- Cloud promo intentionally removed from the active UI. -->
 
             <div class="mode-links">
+                <button class="mode-link" @click=${() => this._saveMode('studio')}>Use Studio (any provider)</button>
+                <button class="mode-link" @click=${() => this._saveMode('local')}>Use local AI</button>
+            </div>
+        `;
+    }
+
+    // ── Studio mode ──
+
+    _renderStudioMode() {
+        const state = this.studioState;
+        if (!state) return '';
+        const provider = state.providers.find(item => item.id === state.settings.provider);
+        const model = state.settings.providers[provider.id]?.model || provider.defaultModel;
+        const stt = state.sttProviders.find(item => item.id === state.settings.stt.provider);
+        const prompt = state.prompts.find(item => item.id === state.settings.promptId);
+        const missingKey = provider.needsKey && !provider.optionalKey && !provider.hasKey;
+        const preparing = this.studioPreparing;
+        const link = (view, text) => html`<span class="link" @click=${() => this.onNavigate(view)}>${text}</span>`;
+
+        return html`
+            <div class="form-group">
+                <label class="form-label">Prompt</label>
+                <select
+                    @change=${async event => {
+                        this.studioState = await cheatingDaddy.studio.call('update-settings', { promptId: event.target.value });
+                        cheatingDaddy.element()._studioState = this.studioState;
+                    }}
+                >
+                    ${state.prompts.map(item => html`<option value=${item.id} ?selected=${item.id === prompt?.id}>${item.name}</option>`)}
+                </select>
+                <div class="form-hint">${link('prompts', 'Edit prompts and files')}</div>
+            </div>
+            <div class="form-group">
+                <label class="form-label">Answers: ${provider.label}${model ? ` · ${model}` : ''}</label>
+                <label class="form-label">Transcription: ${stt.label}</label>
+                <div class="form-hint">${missingKey ? 'Add an API key to start. ' : ''}${link('studio-settings', 'Change providers')}</div>
+            </div>
+
+            ${this._renderStartButton()}
+            ${
+                preparing
+                    ? html`<div class="download-controls">
+                          <span>${preparing.label}${Number.isFinite(preparing.percentage) ? ` ${preparing.percentage}%` : '…'}</span>
+                          <button class="download-cancel" @click=${() => cheatingDaddy.studio.call('cancel-start')}>Cancel</button>
+                      </div>`
+                    : ''
+            }
+            ${this.studioNotice ? html`<div class="form-hint" role="status">${this.studioNotice}</div>` : ''}
+            ${this._renderDivider()}
+
+            <div class="mode-links">
+                <button class="mode-link" @click=${() => this._saveMode('byok')}>Use Gemini Live</button>
                 <button class="mode-link" @click=${() => this._saveMode('local')}>Use local AI</button>
             </div>
         `;
@@ -1311,6 +1367,7 @@ export class MainView extends LitElement {
             <!-- Cloud promo intentionally removed from the active UI. -->
 
             <div class="mode-links">
+                <button class="mode-link" @click=${() => this._saveMode('studio')}>Use Studio (any provider)</button>
                 <button class="mode-link" @click=${() => this._saveMode('byok')}>Use own API keys</button>
             </div>
         `;
@@ -1339,12 +1396,12 @@ export class MainView extends LitElement {
                                   <button class="help-btn" @click=${this._openLocalHelp} aria-label="Open Local AI help">${helpIcon}</button>
                               </div>
                           `
-                        : html` <div class="page-title">${html`Cheating Daddy <span class="mode-suffix">BYOK</span>`}</div> `
+                        : html` <div class="page-title">${html`Cheating Daddy <span class="mode-suffix">${this._mode === 'studio' ? 'Studio' : 'BYOK'}</span>`}</div> `
                 }
-                <div class="page-subtitle">${this._mode === 'byok' ? 'Bring your own API keys' : 'Run models locally on your machine'}</div>
+                <div class="page-subtitle">${{ byok: 'Bring your own API keys', studio: 'Live transcript and answers with the provider you choose' }[this._mode] || 'Run models locally on your machine'}</div>
 
                 <!-- Cloud mode render branch intentionally disabled. -->
-                ${this._mode === 'byok' ? this._renderByokMode() : ''} ${this._mode === 'local' ? this._renderLocalMode() : ''}
+                ${this._mode === 'byok' ? this._renderByokMode() : ''} ${this._mode === 'studio' ? this._renderStudioMode() : ''} ${this._mode === 'local' ? this._renderLocalMode() : ''}
             </div>
             ${this._mode === 'local' && this._showLocalHelp ? this._renderLocalHelp(closeIcon) : ''}
         `;

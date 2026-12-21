@@ -1,0 +1,365 @@
+import { html, css, LitElement } from '../../assets/lit-core-2.7.4.min.js';
+import { renderSafeMarkdown } from '../../utils/safeMarkdown.js';
+
+export class StudioView extends LitElement {
+    static styles = css`
+        * {
+            box-sizing: border-box;
+            font-family: var(--font);
+        }
+        :host {
+            display: block;
+            height: 100%;
+            min-height: 0;
+        }
+        .page {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            gap: var(--space-sm);
+            padding: var(--space-md);
+        }
+        .columns {
+            flex: 1;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+            gap: var(--space-md);
+        }
+        .column {
+            min-height: 0;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: var(--space-md);
+        }
+        .transcript {
+            border-left: 1px solid var(--border);
+            padding-left: var(--space-md);
+            gap: var(--space-sm);
+        }
+        .empty {
+            color: var(--text-secondary);
+            font-size: var(--font-size-sm);
+            padding: var(--space-md) 0;
+        }
+        .answer-title {
+            color: var(--text-secondary);
+            font-size: var(--font-size-sm);
+            margin-bottom: 4px;
+            user-select: text;
+            overflow-wrap: anywhere;
+        }
+        .answer-body {
+            font-size: var(--response-font-size, 15px);
+            line-height: 1.55;
+            user-select: text;
+            cursor: text;
+            overflow-wrap: anywhere;
+        }
+        .answer-body p,
+        .answer-body ul,
+        .answer-body ol {
+            margin: 0 0 0.6em;
+        }
+        .answer-body ul,
+        .answer-body ol {
+            padding-left: 1.4em;
+        }
+        .answer-body pre {
+            background: var(--bg-elevated);
+            border-radius: var(--radius-sm);
+            padding: 10px;
+            overflow-x: auto;
+        }
+        .answer-body code {
+            font-family: var(--font-mono);
+            font-size: 0.9em;
+        }
+        .failed {
+            color: var(--danger);
+            font-size: var(--font-size-sm);
+            user-select: text;
+        }
+        .line {
+            font-size: var(--font-size-sm);
+            line-height: 1.5;
+            user-select: text;
+            cursor: text;
+            overflow-wrap: anywhere;
+        }
+        .speaker {
+            color: var(--text-secondary);
+            font-weight: var(--font-weight-medium);
+            margin-right: 6px;
+        }
+        .speaker.me {
+            color: var(--accent);
+        }
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+        button,
+        select {
+            height: 30px;
+            border: 1px solid color-mix(in srgb, var(--text-primary) 22%, transparent);
+            border-radius: var(--radius-sm);
+            background: transparent;
+            color: var(--text-primary);
+            font-size: var(--font-size-xs);
+            padding: 0 10px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: var(--bg-hover);
+        }
+        button.on {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+        button.recording {
+            border-color: var(--danger);
+            color: var(--danger);
+        }
+        button.suggestion {
+            height: auto;
+            min-height: 30px;
+            padding: 6px 10px;
+            text-align: left;
+            white-space: normal;
+        }
+        button:focus-visible,
+        select:focus-visible,
+        input:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 1px;
+        }
+        .spacer {
+            flex: 1;
+        }
+        label {
+            color: var(--text-secondary);
+            font-size: var(--font-size-xs);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        input[type='text'] {
+            flex: 1;
+            min-width: 160px;
+            height: 36px;
+            border: 1px solid color-mix(in srgb, var(--text-primary) 22%, transparent);
+            border-radius: var(--radius-sm);
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            font-size: var(--font-size-sm);
+            padding: 0 12px;
+        }
+        .send {
+            height: 36px;
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--bg-app);
+            font-weight: var(--font-weight-medium);
+        }
+        .send:hover {
+            background: var(--accent-hover);
+        }
+        .notice {
+            font-size: var(--font-size-xs);
+            color: var(--warning);
+            overflow-wrap: anywhere;
+        }
+        @media (max-width: 760px) {
+            .columns {
+                grid-template-columns: 1fr;
+                grid-template-rows: 3fr 2fr;
+            }
+            .transcript {
+                border-left: none;
+                border-top: 1px solid var(--border);
+                padding: var(--space-sm) 0 0;
+            }
+        }
+    `;
+
+    static properties = {
+        session: { type: Object }, // { transcript, answers, speaking, ptt, notice }
+        state: { type: Object },
+        onStateChange: { type: Function },
+    };
+
+    constructor() {
+        super();
+        this.session = { transcript: [], answers: [], speaking: {}, ptt: false, notice: '' };
+        this.state = null;
+        this.onStateChange = () => {};
+    }
+
+    async _call(channel, ...args) {
+        try {
+            return await cheatingDaddy.studio.call(channel, ...args);
+        } catch (error) {
+            if (!error.cancelled) cheatingDaddy.element().setStudioNotice(error.message);
+            return null;
+        }
+    }
+
+    async _setting(changes) {
+        const state = await this._call('update-settings', changes);
+        if (state) this.onStateChange(state);
+    }
+
+    _send() {
+        const input = this.shadowRoot.querySelector('input');
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+        this._call('ask', { kind: 'text', text });
+    }
+
+    _region() {
+        const input = this.shadowRoot.querySelector('input');
+        const text = input.value.trim();
+        input.value = '';
+        this._call('ask-region', text);
+    }
+
+    willUpdate() {
+        // Follow new content only when the reader is already at the end
+        for (const column of this.shadowRoot?.querySelectorAll('.column') || []) {
+            column.follow = column.scrollHeight - column.scrollTop - column.clientHeight < 60;
+        }
+    }
+
+    updated() {
+        for (const answer of this.session.answers) {
+            const body = this.shadowRoot.querySelector(`[data-answer="${answer.id}"]`);
+            if (body && body.source !== answer.text) {
+                body.source = answer.text;
+                body.innerHTML = renderSafeMarkdown(answer.text);
+            }
+        }
+        for (const column of this.shadowRoot.querySelectorAll('.column')) if (column.follow !== false) column.scrollTop = column.scrollHeight;
+    }
+
+    _renderAnswer(answer) {
+        if (answer.kind === 'followups' && answer.status === 'done') {
+            const questions = answer.text
+                .split('\n')
+                .map(line => line.replace(/^\s*(?:[-*•]|\d+[.)、])\s*/, '').trim())
+                .filter(Boolean)
+                .slice(0, 5);
+            return html`
+                <div>
+                    <div class="answer-title">Follow-up questions (click for an answer)</div>
+                    <div class="row">
+                        ${questions.map(
+                            question =>
+                                html`<button class="suggestion" @click=${() => this._call('ask', { kind: 'text', text: question })}>
+                                    ${question}
+                                </button>`
+                        )}
+                    </div>
+                </div>
+            `;
+        }
+        return html`
+            <div>
+                <div class="answer-title">
+                    ${answer.title}${answer.status === 'streaming' && !answer.text ? ' — thinking…' : ''}${answer.status === 'cancelled' ? ' — stopped' : ''}
+                </div>
+                <div class="answer-body" data-answer=${answer.id}></div>
+                ${answer.error ? html`<div class="failed">${answer.error}</div>` : ''}
+            </div>
+        `;
+    }
+
+    render() {
+        const { transcript, answers, speaking, ptt, notice } = this.session;
+        const settings = this.state?.settings;
+        if (!settings) return '';
+        const streaming = answers.some(answer => answer.status === 'streaming');
+        const visible = answers.filter(answer => answer.status !== 'cancelled' || answer.text);
+        const actions = (this.state.quickActions || []).filter(action => action.id !== 'screen');
+
+        return html`
+            <div class="page">
+                <div class="columns">
+                    <div class="column" aria-live="polite">
+                        ${visible.length ? visible.map(answer => this._renderAnswer(answer)) : html`<div class="empty">Answers appear here. Ask below, or let the assistant respond to the call.</div>`}
+                    </div>
+                    <div class="column transcript">
+                        ${
+                            transcript.length
+                                ? transcript.map(
+                                      entry =>
+                                          html`<div class="line">
+                                              <span class="speaker ${entry.speaker}">${entry.speaker === 'me' ? 'Me' : 'Other'}</span>${entry.text}
+                                          </div>`
+                                  )
+                                : html`<div class="empty">The live transcript appears here.</div>`
+                        }
+                        ${speaking.them ? html`<div class="line"><span class="speaker">Other</span>…</div>` : ''}
+                        ${speaking.me ? html`<div class="line"><span class="speaker me">Me</span>…</div>` : ''}
+                    </div>
+                </div>
+
+                ${notice ? html`<div class="notice" role="status">${notice}</div>` : ''}
+
+                <div class="row">
+                    ${actions.map(action => html`<button @click=${() => this._call('ask', { kind: action.id })}>${action.title}</button>`)}
+                    <span class="spacer"></span>
+                    <label>
+                        Auto-answer
+                        <select @change=${event => this._setting({ autoResponse: event.target.value })}>
+                            <option value="off" ?selected=${settings.autoResponse === 'off'}>Off</option>
+                            <option value="question" ?selected=${settings.autoResponse === 'question'}>When asked a question</option>
+                            <option value="pause" ?selected=${settings.autoResponse === 'pause'}>After every pause</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="row">
+                    <button @click=${() => this._call('ask', { kind: 'screen' })} title="Capture the whole screen">Screen</button>
+                    <button @click=${this._region} title="Select an area of the screen">Region</button>
+                    <button
+                        class=${settings.useImage ? 'on' : ''}
+                        aria-pressed=${settings.useImage}
+                        @click=${() => this._setting({ useImage: !settings.useImage })}
+                        title="Attach the screen to every question"
+                    >
+                        Use image: ${settings.useImage ? 'on' : 'off'}
+                    </button>
+                    <label>
+                        Auto capture
+                        <select @change=${event => this._setting({ autoScreenshot: Number(event.target.value) })}>
+                            ${[0, 10, 30, 60].map(
+                                seconds =>
+                                    html`<option value=${seconds} ?selected=${settings.autoScreenshot === seconds}>
+                                        ${seconds ? `Every ${seconds} s` : 'Off'}
+                                    </option>`
+                            )}
+                        </select>
+                    </label>
+                    <button class=${ptt ? 'recording' : ''} @click=${() => this._call('push-to-talk')} title="Ask by voice">
+                        ${ptt ? 'Listening… press to send' : 'Talk'}
+                    </button>
+                </div>
+                <div class="row">
+                    <input
+                        type="text"
+                        aria-label="Question"
+                        placeholder="Ask anything…"
+                        @keydown=${event => event.key === 'Enter' && !event.isComposing && this._send()}
+                    />
+                    ${streaming ? html`<button class="send" @click=${() => this._call('cancel')}>Stop</button>` : html`<button class="send" @click=${this._send}>Ask</button>`}
+                </div>
+            </div>
+        `;
+    }
+}
+
+customElements.define('studio-view', StudioView);

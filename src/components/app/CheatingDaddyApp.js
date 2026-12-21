@@ -7,6 +7,11 @@ import { AssistantView } from '../views/AssistantView.js';
 import { OnboardingView } from '../views/OnboardingView.js';
 import { AICustomizeView } from '../views/AICustomizeView.js';
 import { FeedbackView } from '../views/FeedbackView.js';
+import { StudioView } from '../views/StudioView.js';
+import { StudioSettingsView } from '../views/StudioSettingsView.js';
+import { PromptsView } from '../views/PromptsView.js';
+
+const emptyStudioSession = () => ({ transcript: [], answers: [], speaking: {}, ptt: false, notice: '' });
 
 export class CheatingDaddyApp extends LitElement {
     static styles = css`
@@ -388,6 +393,9 @@ export class CheatingDaddyApp extends LitElement {
         _updateAvailable: { state: true },
         _whisperDownloading: { state: true },
         _localAiDownloadProgress: { state: true },
+        _studioState: { state: true },
+        _studioSession: { state: true },
+        _studioPreparing: { state: true },
     };
 
     constructor() {
@@ -415,6 +423,9 @@ export class CheatingDaddyApp extends LitElement {
         this._whisperDownloading = false;
         this._localAiDownloadProgress = { active: false, label: '', percentage: null };
         this._localVersion = '';
+        this._studioState = null;
+        this._studioSession = emptyStudioSession();
+        this._studioPreparing = null;
 
         this._loadFromStorage();
         this._checkForUpdates();
@@ -475,6 +486,10 @@ export class CheatingDaddyApp extends LitElement {
                 this._isClickThrough = isEnabled;
             });
             ipcRenderer.on('reconnect-failed', (_, data) => this.addNewResponse(data.message));
+            ipcRenderer.on('studio:event', (_, event) => this._handleStudioEvent(event));
+            ipcRenderer.invoke('studio:get-state').then(result => {
+                if (result.success) this._studioState = result.data;
+            });
             ipcRenderer.on('whisper-downloading', (_, downloading) => {
                 this._whisperDownloading = downloading;
             });
@@ -496,6 +511,46 @@ export class CheatingDaddyApp extends LitElement {
             ipcRenderer.removeAllListeners('reconnect-failed');
             ipcRenderer.removeAllListeners('whisper-downloading');
             ipcRenderer.removeAllListeners('local-ai-download-progress');
+        }
+    }
+
+    // ── Studio ──
+
+    _handleStudioEvent(event) {
+        const session = this._studioSession;
+        const update = changes => (this._studioSession = { ...session, ...changes });
+        if (event.type === 'preparing') this._studioPreparing = event.done ? null : event;
+        if (event.type === 'transcript') update({ transcript: event.transcript });
+        if (event.type === 'speaking') update({ speaking: { ...session.speaking, [event.speaker]: event.active } });
+        if (event.type === 'ptt') update({ ptt: event.active });
+        if (event.type === 'error') update({ notice: event.message });
+        if (event.type === 'answer') {
+            const known = session.answers.some(answer => answer.id === event.id);
+            const answers = known ? session.answers.map(answer => (answer.id === event.id ? event : answer)) : [...session.answers, event];
+            update({ answers, notice: known ? session.notice : '' });
+        }
+    }
+
+    setStudioNotice(notice) {
+        this._studioSession = { ...this._studioSession, notice };
+    }
+
+    async handleStudioStart() {
+        if (this._studioPreparing) return;
+        this._studioPreparing = { label: 'Starting', percentage: null };
+        this._studioSession = emptyStudioSession();
+        try {
+            const { warnings } = await cheatingDaddy.studio.start();
+            this.statusText = '';
+            this.startTime = Date.now();
+            this.sessionActive = true;
+            this.currentView = 'studio-live';
+            this._startTimer();
+            if (warnings.length) this.setStudioNotice(warnings.join(' — '));
+        } catch (error) {
+            if (!error.cancelled) this.setStudioNotice(error.message);
+        } finally {
+            this._studioPreparing = null;
         }
     }
 
@@ -562,6 +617,14 @@ export class CheatingDaddyApp extends LitElement {
     }
 
     async handleClose() {
+        if (this.currentView === 'studio-live') {
+            this.sessionActive = false;
+            this._stopTimer();
+            this.currentView = 'main';
+            this._studioSession = emptyStudioSession();
+            await cheatingDaddy.studio.stop().catch(error => this.setStudioNotice(error.message));
+            return;
+        }
         if (this.currentView === 'assistant') {
             cheatingDaddy.stopCapture();
             if (window.require) {
@@ -598,6 +661,11 @@ export class CheatingDaddyApp extends LitElement {
     async handleStart() {
         const prefs = await cheatingDaddy.storage.getPreferences();
         const providerMode = prefs.providerMode === 'cloud' ? 'byok' : prefs.providerMode || 'byok';
+
+        if (providerMode === 'studio') {
+            await this.handleStudioStart();
+            return;
+        }
 
         if (providerMode === 'cloud') {
             const creds = await cheatingDaddy.storage.getCredentials();
@@ -733,7 +801,7 @@ export class CheatingDaddyApp extends LitElement {
     // ── Helpers ──
 
     _isLiveMode() {
-        return this.currentView === 'assistant';
+        return this.currentView === 'assistant' || this.currentView === 'studio-live';
     }
 
     // ── Render ──
@@ -755,8 +823,29 @@ export class CheatingDaddyApp extends LitElement {
                         .whisperDownloading=${this._whisperDownloading}
                         .downloadProgress=${this._localAiDownloadProgress}
                         .onCancelDownload=${() => this.handleCancelLocalDownload()}
+                        .studioState=${this._studioState}
+                        .studioPreparing=${this._studioPreparing}
+                        .studioNotice=${this._studioSession.notice}
+                        .onNavigate=${view => this.navigate(view)}
                     ></main-view>
                 `;
+
+            case 'studio-live':
+                return html`
+                    <studio-view .session=${this._studioSession} .state=${this._studioState} .onStateChange=${state => (this._studioState = state)}></studio-view>
+                `;
+
+            case 'studio-settings':
+                return html`
+                    <studio-settings-view
+                        .state=${this._studioState}
+                        .onStateChange=${state => (this._studioState = state)}
+                        .onExternalLink=${url => this.handleExternalLinkClick(url)}
+                    ></studio-settings-view>
+                `;
+
+            case 'prompts':
+                return html`<prompts-view .state=${this._studioState} .onStateChange=${state => (this._studioState = state)}></prompts-view>`;
 
             case 'ai-customize':
                 return html`
@@ -825,6 +914,20 @@ export class CheatingDaddyApp extends LitElement {
                         />
                         <path d="M16 15c-2.21 1.333-5.792 1.333-8 0" />
                     </g>
+                </svg>`,
+            },
+            {
+                id: 'studio-settings',
+                label: 'Providers',
+                icon: html`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
+                    <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0" />
+                </svg>`,
+            },
+            {
+                id: 'prompts',
+                label: 'Prompts and files',
+                icon: html`<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24">
+                    <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 3v5h5M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM9 13h6M9 17h4" />
                 </svg>`,
             },
             {
@@ -955,7 +1058,13 @@ export class CheatingDaddyApp extends LitElement {
                         </svg>
                     </button>
                 </div>
-                <div class="live-bar-center">${profileLabels[this.selectedProfile] || 'Session'}</div>
+                <div class="live-bar-center">
+                    ${
+                        this.currentView === 'studio-live'
+                            ? this._studioState?.prompts.find(prompt => prompt.id === this._studioState.settings.promptId)?.name || 'Session'
+                            : profileLabels[this.selectedProfile] || 'Session'
+                    }
+                </div>
                 <div class="live-bar-right">
                     ${this.statusText ? html`<span class="live-bar-text">${this.statusText}</span>` : ''}
                     <span class="live-bar-text">${this.getElapsedTime()}</span>

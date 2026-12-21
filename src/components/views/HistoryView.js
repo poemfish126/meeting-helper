@@ -1,5 +1,6 @@
 import { html, css, LitElement } from '../../assets/lit-core-2.7.4.min.js';
 import { unifiedPageStyles } from './sharedPageStyles.js';
+import { renderSafeMarkdown } from '../../utils/safeMarkdown.js';
 
 export class HistoryView extends LitElement {
     static styles = [
@@ -265,6 +266,7 @@ export class HistoryView extends LitElement {
         loading: { type: Boolean },
         activeTab: { type: String },
         searchQuery: { type: String },
+        notesStatus: { type: String },
     };
 
     constructor() {
@@ -297,7 +299,8 @@ export class HistoryView extends LitElement {
             if (session) {
                 this.selectedSession = session;
                 this.selectedSessionId = sessionId;
-                this.activeTab = 'conversation';
+                this.activeTab = session.transcript?.length ? 'transcript' : 'conversation';
+                this.notesStatus = '';
                 this.requestUpdate();
             }
         } catch (error) {
@@ -342,6 +345,7 @@ export class HistoryView extends LitElement {
     }
 
     _getProfileLabel(session) {
+        if (session.promptName) return session.promptName;
         if (session.profile) {
             const names = this.getProfileNames();
             return names[session.profile] || session.profile;
@@ -352,6 +356,8 @@ export class HistoryView extends LitElement {
     getSessionPreview(session) {
         const parts = [];
         if (session.messageCount > 0) parts.push(`${session.messageCount} messages`);
+        if (session.transcriptCount > 0) parts.push(`${session.transcriptCount} lines of transcript`);
+        if (session.promptName) parts.push(session.promptName);
         if (session.screenAnalysisCount > 0) parts.push(`${session.screenAnalysisCount} screen`);
         if (session.profile) {
             const profileNames = this.getProfileNames();
@@ -396,6 +402,26 @@ export class HistoryView extends LitElement {
             `);
         }
 
+        if (this.activeTab === 'transcript') {
+            return (this.selectedSession.transcript || []).map(
+                entry => html`
+                    <div class="message-row ${entry.speaker === 'me' ? 'user' : 'ai'}">
+                        <div class="message">
+                            <div class="message-body">${entry.text}</div>
+                            <div class="message-meta">${entry.speaker === 'me' ? 'Me' : 'Other'} · ${this.formatTime(entry.timestamp)}</div>
+                        </div>
+                    </div>
+                `
+            );
+        }
+
+        if (this.activeTab === 'notes') {
+            return html`
+                <div class="message-body" id="notes" style="user-select:text"></div>
+                ${this.selectedSession.notes ? '' : html`<div class="empty">No notes yet.</div>`}
+            `;
+        }
+
         if (this.activeTab === 'screen') {
             const screen = this.selectedSession.screenAnalysisHistory || [];
             if (!screen.length) return html`<div class="empty">No screen analysis data.</div>`;
@@ -427,6 +453,26 @@ export class HistoryView extends LitElement {
                 </div>
             ` : ''}
         `;
+    }
+
+    async runSessionAction(channel, busyText, doneText) {
+        const id = this.selectedSessionId;
+        this.notesStatus = busyText;
+        try {
+            const result = await cheatingDaddy.studio.call(channel, id);
+            this.notesStatus = result ? doneText : '';
+            if (channel === 'generate-notes' && this.selectedSessionId === id) {
+                this.selectedSession = { ...this.selectedSession, notes: result };
+                this.activeTab = 'notes';
+            }
+        } catch (error) {
+            this.notesStatus = error.message;
+        }
+    }
+
+    updated() {
+        const container = this.shadowRoot.querySelector('#notes');
+        if (container) container.innerHTML = renderSafeMarkdown(this.selectedSession?.notes || '');
     }
 
     renderListView() {
@@ -480,7 +526,28 @@ export class HistoryView extends LitElement {
                 </button>
                 <span class="detail-info">${this._getProfileLabel(this.selectedSession)} · ${this.formatDate(this.selectedSession.createdAt)} · ${this.formatTime(this.selectedSession.createdAt)}</span>
             </div>
+            <div class="detail-top">
+                ${
+                    this.selectedSession.transcript?.length
+                        ? html`<button class="tab-btn" @click=${() => this.runSessionAction('generate-notes', 'Writing notes…', 'Notes saved')}>
+                              ${this.selectedSession.notes ? 'Rewrite notes' : 'Write notes'}
+                          </button>`
+                        : ''
+                }
+                <button class="tab-btn" @click=${() => this.runSessionAction('export-session', '', 'Exported')}>Export as Markdown</button>
+                <span class="detail-info" role="status">${this.notesStatus || ''}</span>
+            </div>
             <div class="tab-row">
+                ${
+                    this.selectedSession.transcript?.length
+                        ? html`
+                              <button class="tab-btn ${this.activeTab === 'transcript' ? 'active' : ''}" @click=${() => (this.activeTab = 'transcript')}>
+                                  Transcript (${this.selectedSession.transcript.length})
+                              </button>
+                              <button class="tab-btn ${this.activeTab === 'notes' ? 'active' : ''}" @click=${() => (this.activeTab = 'notes')}>Notes</button>
+                          `
+                        : ''
+                }
                 <button class="tab-btn ${this.activeTab === 'conversation' ? 'active' : ''}" @click=${() => { this.activeTab = 'conversation'; }}>
                     Conversation (${conversationCount})
                 </button>
