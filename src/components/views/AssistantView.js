@@ -1,4 +1,5 @@
 import { html, css, LitElement } from '../../assets/lit-core-2.7.4.min.js';
+import { renderSafeMarkdown, sanitizeHtml } from '../../utils/safeMarkdown.js';
 
 export class AssistantView extends LitElement {
     static styles = css`
@@ -338,22 +339,7 @@ export class AssistantView extends LitElement {
     }
 
     renderMarkdown(content) {
-        if (typeof window !== 'undefined' && window.marked) {
-            try {
-                window.marked.setOptions({
-                    breaks: true,
-                    gfm: true,
-                    sanitize: false,
-                });
-                let rendered = window.marked.parse(content);
-                rendered = this.wrapWordsInSpans(rendered);
-                return rendered;
-            } catch (error) {
-                console.warn('Error parsing markdown:', error);
-                return content;
-            }
-        }
-        return content;
+        return sanitizeHtml(this.wrapWordsInSpans(renderSafeMarkdown(content)));
     }
 
     wrapWordsInSpans(html) {
