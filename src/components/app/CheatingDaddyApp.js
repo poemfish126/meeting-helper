@@ -334,6 +334,20 @@ export class CheatingDaddyApp extends LitElement {
             accent-color: var(--text-secondary);
         }
 
+        .opacity-value {
+            min-width: 3ch;
+            font-size: var(--font-size-xs);
+            font-family: var(--font-mono);
+            color: var(--text-secondary);
+        }
+
+        .top-bar-opacity {
+            padding: 0 var(--space-md);
+            height: 100%;
+            color: var(--text-secondary);
+            -webkit-app-region: no-drag; /* the bar drags the window; the slider must stay usable */
+        }
+
         .live-bar-text.clickable {
             cursor: pointer;
             transition: color var(--transition);
@@ -1049,6 +1063,28 @@ export class CheatingDaddyApp extends LitElement {
         `;
     }
 
+    // Window opacity, adjustable from the top bar on every screen
+    renderOpacityControl(extraClass = '') {
+        return html`
+            <label class="opacity-control ${extraClass}" title="Window opacity (${Math.round(this._windowOpacity * 100)}%)">
+                <span aria-hidden="true">◐</span>
+                <input
+                    type="range"
+                    min="0.2"
+                    max="1"
+                    step="0.05"
+                    aria-label="Window opacity"
+                    .value=${this._windowOpacity}
+                    @input=${async event => {
+                        const { ipcRenderer } = window.require('electron');
+                        this._windowOpacity = await ipcRenderer.invoke('set-window-opacity', parseFloat(event.target.value));
+                    }}
+                />
+                <span class="opacity-value">${Math.round(this._windowOpacity * 100)}%</span>
+            </label>
+        `;
+    }
+
     renderLiveBar() {
         if (!this._isLiveMode()) return '';
 
@@ -1085,21 +1121,7 @@ export class CheatingDaddyApp extends LitElement {
                     ${this.statusText ? html`<span class="live-bar-text">${this.statusText}</span>` : ''}
                     <span class="live-bar-text">${this.getElapsedTime()}</span>
                     ${this._isClickThrough ? html`<span class="live-bar-text">[click through]</span>` : ''}
-                    <label class="live-bar-text opacity-control" title="Window opacity">
-                        <span aria-hidden="true">◐</span>
-                        <input
-                            type="range"
-                            min="0.2"
-                            max="1"
-                            step="0.05"
-                            aria-label="Window opacity"
-                            .value=${this._windowOpacity}
-                            @input=${async event => {
-                                const { ipcRenderer } = window.require('electron');
-                                this._windowOpacity = await ipcRenderer.invoke('set-window-opacity', parseFloat(event.target.value));
-                            }}
-                        />
-                    </label>
+                    ${this.renderOpacityControl('live-bar-text')}
                     <span class="live-bar-text clickable" @click=${() => this.handleHideToggle()}>[hide]</span>
                 </div>
             </div>
@@ -1123,6 +1145,7 @@ export class CheatingDaddyApp extends LitElement {
                         <button class="traffic-light maximize" title="Maximize"></button>
                     </div>
                     <div class="drag-region"></div>
+                    ${this.renderOpacityControl('top-bar-opacity')}
                 </div>
                 ${this.renderSidebar()}
                 <div class="content">
