@@ -6,7 +6,7 @@ const STT_PROVIDERS = {
     local: { label: 'On this computer (Whisper)' },
     groq: { label: 'Groq', baseUrl: 'https://api.groq.com/openai/v1', model: 'whisper-large-v3-turbo' },
     openai: { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini-transcribe' },
-    gemini: { label: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-2.5-flash' },
+    gemini: { label: 'Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta', model: 'gemini-3.5-flash-lite' },
     compatible: { label: 'Other OpenAI-compatible server', baseUrl: '', model: 'whisper-1', editableUrl: true },
 };
 

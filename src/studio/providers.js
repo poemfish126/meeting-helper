@@ -16,7 +16,7 @@ const PROVIDERS = {
         label: 'Gemini',
         kind: 'gemini',
         baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         keyUrl: 'https://aistudio.google.com/apikey',
         webSearch: true,
     },
