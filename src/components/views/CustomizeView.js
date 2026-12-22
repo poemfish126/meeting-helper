@@ -192,6 +192,7 @@ export class CustomizeView extends LitElement {
         googleSearchEnabled: { type: Boolean },
         backgroundTransparency: { type: Number },
         windowOpacity: { type: Number },
+        hideFromScreenCapture: { type: Boolean },
         fontSize: { type: Number },
         theme: { type: String },
         onProfileChange: { type: Function },
@@ -222,6 +223,8 @@ export class CustomizeView extends LitElement {
         this.clearStatusType = '';
         this.backgroundTransparency = 0.8;
         this.windowOpacity = 1;
+        this.hideFromScreenCapture = true;
+        this._hideFromScreenCaptureAtLaunch = true;
         this.fontSize = 20;
         this.audioMode = 'speaker_only';
         this.customPrompt = '';
@@ -239,6 +242,10 @@ export class CustomizeView extends LitElement {
             this.googleSearchEnabled = prefs.googleSearchEnabled ?? true;
             this.backgroundTransparency = prefs.backgroundTransparency ?? 0.8;
             this.windowOpacity = prefs.windowOpacity ?? 1;
+            this.hideFromScreenCapture = prefs.hideFromScreenCapture !== false;
+            this._hideFromScreenCaptureAtLaunch = window.require
+                ? await window.require('electron').ipcRenderer.invoke('get-content-protection')
+                : this.hideFromScreenCapture;
             // Older settings stored a name such as 'medium' instead of a pixel size
             this.fontSize = Number.isFinite(Number(prefs.fontSize)) ? Number(prefs.fontSize) : 20;
             this.audioMode = prefs.audioMode ?? 'speaker_only';
@@ -380,6 +387,11 @@ export class CustomizeView extends LitElement {
         this.requestUpdate();
     }
 
+    async handleHideFromScreenCaptureChange(e) {
+        this.hideFromScreenCapture = e.target.checked;
+        await cheatingDaddy.storage.updatePreference('hideFromScreenCapture', this.hideFromScreenCapture);
+    }
+
     async handleWindowOpacityChange(e) {
         const { ipcRenderer } = window.require('electron');
         this.windowOpacity = await ipcRenderer.invoke('set-window-opacity', parseFloat(e.target.value));
@@ -495,6 +507,7 @@ export class CustomizeView extends LitElement {
                 fontSize: 20,
                 backgroundTransparency: 0.8,
                 windowOpacity: 1,
+                hideFromScreenCapture: true,
                 googleSearchEnabled: false,
                 theme: 'dark',
             };
@@ -518,6 +531,7 @@ export class CustomizeView extends LitElement {
             this.fontSize = defaults.fontSize;
             this.backgroundTransparency = defaults.backgroundTransparency;
             if (window.require) this.windowOpacity = await window.require('electron').ipcRenderer.invoke('set-window-opacity', defaults.windowOpacity);
+            this.hideFromScreenCapture = defaults.hideFromScreenCapture;
             this.googleSearchEnabled = defaults.googleSearchEnabled;
             this.customPrompt = defaults.customPrompt;
             this.theme = defaults.theme;
@@ -664,6 +678,22 @@ export class CustomizeView extends LitElement {
                             @input=${this.handleWindowOpacityChange}
                         />
                         <div class="form-help">The whole window, text included, fades so you can read what is behind it.</div>
+                    </div>
+                    <div class="form-group vertical">
+                        <label class="toggle-row">
+                            <input
+                                class="toggle-input"
+                                type="checkbox"
+                                .checked=${this.hideFromScreenCapture}
+                                @change=${this.handleHideFromScreenCaptureChange}
+                            />
+                            <span class="toggle-label">Hide window from screenshots and screen sharing</span>
+                        </label>
+                        <div class="form-help">
+                            ${this.hideFromScreenCapture === this._hideFromScreenCaptureAtLaunch
+                                ? 'Applies when the app starts.'
+                                : 'Restart the app to apply this change.'}
+                        </div>
                     </div>
                     <div class="form-group slider-wrap">
                         <div class="slider-header">

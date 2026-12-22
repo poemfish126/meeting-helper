@@ -699,15 +699,8 @@ export class MainView extends LitElement {
         // Internal state
         _mode: { state: true },
         _token: { state: true },
-        _geminiKey: { state: true },
-        _groqKey: { state: true },
         _openaiKey: { state: true },
-        _geminiLiveModel: { state: true },
-        _groqModel: { state: true },
-        _groqImageModel: { state: true },
-        _disableGroqThinking: { state: true },
         _tokenError: { state: true },
-        _keyError: { state: true },
         // Local AI state
         _localLlmModel: { state: true },
         _useCustomLocalLlmModel: { state: true },
@@ -726,17 +719,10 @@ export class MainView extends LitElement {
         this.downloadProgress = { active: false, label: '', percentage: null };
         this.onCancelDownload = () => {};
 
-        this._mode = 'byok';
+        this._mode = 'studio';
         this._token = '';
-        this._geminiKey = '';
-        this._groqKey = '';
         this._openaiKey = '';
-        this._geminiLiveModel = 'gemini-3.1-flash-live-preview';
-        this._groqModel = 'qwen/qwen3.6-27b';
-        this._groqImageModel = 'qwen/qwen3.6-27b';
-        this._disableGroqThinking = true;
         this._tokenError = false;
-        this._keyError = false;
         this._showLocalHelp = false;
         this._localLlmModel = 'unsloth/Qwen3.5-4B-GGUF:Q4_K_M';
         this._useCustomLocalLlmModel = false;
@@ -759,22 +745,17 @@ export class MainView extends LitElement {
                 cheatingDaddy.storage.getCredentials().catch(() => ({})),
             ]);
 
-            const storedMode = prefs.providerMode || 'byok';
-            this._mode = storedMode === 'cloud' ? 'byok' : storedMode;
+            // BYOK (Gemini Live) and Cloud were retired: anything but local now runs through Providers.
+            const storedMode = prefs.providerMode;
+            this._mode = storedMode === 'local' ? 'local' : 'studio';
 
-            if (storedMode === 'cloud') {
+            if (storedMode !== this._mode) {
                 await cheatingDaddy.storage.updatePreference('providerMode', this._mode);
             }
 
             // Load keys
             this._token = creds.cloudToken || '';
-            this._geminiKey = (await cheatingDaddy.storage.getApiKey().catch(() => '')) || '';
-            this._groqKey = (await cheatingDaddy.storage.getGroqApiKey().catch(() => '')) || '';
             this._openaiKey = creds.openaiKey || '';
-            this._geminiLiveModel = config.geminiLiveModel || 'gemini-3.1-flash-live-preview';
-            this._groqModel = config.groqModel || 'qwen/qwen3.6-27b';
-            this._groqImageModel = config.groqImageModel || 'qwen/qwen3.6-27b';
-            this._disableGroqThinking = config.disableGroqThinking === true;
 
             // Load local AI settings
             this._localLlmModel = prefs.localLlmModel || 'unsloth/Qwen3.5-4B-GGUF:Q4_K_M';
@@ -921,7 +902,6 @@ export class MainView extends LitElement {
     async _saveMode(mode) {
         this._mode = mode;
         this._tokenError = false;
-        this._keyError = false;
         await cheatingDaddy.storage.updatePreference('providerMode', mode);
         this.requestUpdate();
     }
@@ -933,43 +913,6 @@ export class MainView extends LitElement {
             const creds = await cheatingDaddy.storage.getCredentials().catch(() => ({}));
             await cheatingDaddy.storage.setCredentials({ ...creds, cloudToken: val });
         } catch (e) {}
-        this.requestUpdate();
-    }
-
-    async _saveGeminiKey(val) {
-        this._geminiKey = val;
-        this._keyError = false;
-        await cheatingDaddy.storage.setApiKey(val);
-        this.requestUpdate();
-    }
-
-    async _saveGroqKey(val) {
-        this._groqKey = val;
-        await cheatingDaddy.storage.setGroqApiKey(val);
-        this.requestUpdate();
-    }
-
-    async _saveGeminiLiveModel(val) {
-        this._geminiLiveModel = val;
-        await cheatingDaddy.storage.updateConfig('geminiLiveModel', val);
-        this.requestUpdate();
-    }
-
-    async _saveGroqModel(val) {
-        this._groqModel = val;
-        await cheatingDaddy.storage.updateConfig('groqModel', val);
-        this.requestUpdate();
-    }
-
-    async _saveGroqImageModel(val) {
-        this._groqImageModel = val;
-        await cheatingDaddy.storage.updateConfig('groqImageModel', val);
-        this.requestUpdate();
-    }
-
-    async _saveDisableGroqThinking(disabled) {
-        this._disableGroqThinking = disabled;
-        await cheatingDaddy.storage.updateConfig('disableGroqThinking', disabled);
         this.requestUpdate();
     }
 
@@ -1026,13 +969,7 @@ export class MainView extends LitElement {
     _handleStart() {
         if (this.isInitializing || this.downloadProgress.active || this.studioPreparing) return;
 
-        if (this._mode === 'byok') {
-            if (!this._geminiKey.trim()) {
-                this._keyError = true;
-                this.requestUpdate();
-                return;
-            }
-        } else if (this._mode === 'local') {
+        if (this._mode === 'local') {
             if (!this._localLlmModel.trim()) {
                 return;
             }
@@ -1042,11 +979,9 @@ export class MainView extends LitElement {
     }
 
     triggerApiKeyError() {
-        this._keyError = this._mode === 'byok';
         this.requestUpdate();
         setTimeout(() => {
             this._tokenError = false;
-            this._keyError = false;
             this.requestUpdate();
         }, 2000);
     }
@@ -1150,101 +1085,13 @@ export class MainView extends LitElement {
     // Cloud UI intentionally disabled. Backend cloud wiring is still present in
     // the codebase, but the renderer no longer exposes this setup path.
 
-    // ── BYOK mode ──
+    // ── Shared section chrome ──
 
     _renderConfigChevron() {
         return html`
             <svg class="config-chevron" viewBox="0 0 20 20" fill="none" aria-hidden="true">
                 <path d="m5 7.5 5 5 5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
-        `;
-    }
-
-    _renderByokMode() {
-        return html`
-            <details class="config-section">
-                <summary class="config-summary">
-                    <span class="config-summary-text">
-                        <span class="config-summary-title">Transcription</span>
-                        <span class="config-summary-description">Gemini Live connection</span>
-                    </span>
-                    ${this._renderConfigChevron()}
-                </summary>
-                <div class="config-content">
-                    <div class="form-group">
-                        <label class="form-label">Gemini API Key</label>
-                        <input
-                            type="password"
-                            placeholder="Required"
-                            .value=${this._geminiKey}
-                            @input=${e => this._saveGeminiKey(e.target.value)}
-                            class=${this._keyError ? 'error' : ''}
-                        />
-                        <div class="form-hint">
-                            <span class="link" @click=${() => this.onExternalLink('https://aistudio.google.com/apikey')}>Get Gemini key</span>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Gemini Live Model</label>
-                        <input type="text" .value=${this._geminiLiveModel} @input=${e => this._saveGeminiLiveModel(e.target.value)} />
-                    </div>
-                </div>
-            </details>
-
-            <details class="config-section">
-                <summary class="config-summary">
-                    <span class="config-summary-text">
-                        <span class="config-summary-title">AI responses</span>
-                        <span class="config-summary-description">Groq key and response model</span>
-                    </span>
-                    ${this._renderConfigChevron()}
-                </summary>
-                <div class="config-content">
-                    <div class="form-group">
-                        <label class="form-label">Groq API Key</label>
-                        <input type="password" placeholder="Optional" .value=${this._groqKey} @input=${e => this._saveGroqKey(e.target.value)} />
-                        <div class="form-hint">
-                            <span class="link" @click=${() => this.onExternalLink('https://console.groq.com/keys')}>Get Groq key</span>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Groq Model</label>
-                        <input type="text" .value=${this._groqModel} @input=${e => this._saveGroqModel(e.target.value)} />
-                    </div>
-
-                    <div class="form-group">
-                        <label class="form-label">Groq Image Model</label>
-                        <input type="text" .value=${this._groqImageModel} @input=${e => this._saveGroqImageModel(e.target.value)} />
-                    </div>
-
-                    <label class="config-checkbox">
-                        <input
-                            type="checkbox"
-                            .checked=${this._disableGroqThinking}
-                            @change=${e => this._saveDisableGroqThinking(e.target.checked)}
-                        />
-                        <span class="config-checkbox-text">
-                            <span class="config-summary-title">Disable thinking</span>
-                            <span class="config-summary-description">Faster responses with less internal reasoning</span>
-                        </span>
-                    </label>
-
-                    <div class="config-note">
-                        If the Groq API key is empty, Gemini Live is used for answers instead. Its answer quality may be lower.
-                    </div>
-                </div>
-            </details>
-
-            ${this._renderStartButton()} ${this._renderDivider()}
-
-            <!-- Cloud promo intentionally removed from the active UI. -->
-
-            <div class="mode-links">
-                <button class="mode-link" @click=${() => this._saveMode('studio')}>Use Studio (any provider)</button>
-                <button class="mode-link" @click=${() => this._saveMode('local')}>Use local AI</button>
-            </div>
         `;
     }
 
@@ -1289,11 +1136,9 @@ export class MainView extends LitElement {
                       </div>`
                     : ''
             }
-            ${this.studioNotice ? html`<div class="form-hint" role="status">${this.studioNotice}</div>` : ''}
-            ${this._renderDivider()}
+            ${this.studioNotice ? html`<div class="form-hint" role="status">${this.studioNotice}</div>` : ''} ${this._renderDivider()}
 
             <div class="mode-links">
-                <button class="mode-link" @click=${() => this._saveMode('byok')}>Use Gemini Live</button>
                 <button class="mode-link" @click=${() => this._saveMode('local')}>Use local AI</button>
             </div>
         `;
@@ -1368,7 +1213,6 @@ export class MainView extends LitElement {
 
             <div class="mode-links">
                 <button class="mode-link" @click=${() => this._saveMode('studio')}>Use Studio (any provider)</button>
-                <button class="mode-link" @click=${() => this._saveMode('byok')}>Use own API keys</button>
             </div>
         `;
     }
@@ -1396,12 +1240,14 @@ export class MainView extends LitElement {
                                   <button class="help-btn" @click=${this._openLocalHelp} aria-label="Open Local AI help">${helpIcon}</button>
                               </div>
                           `
-                        : html` <div class="page-title">${html`Meeting Helper <span class="mode-suffix">${this._mode === 'studio' ? 'Studio' : 'BYOK'}</span>`}</div> `
+                        : html` <div class="page-title">${html`Meeting Helper <span class="mode-suffix">${'Studio'}</span>`}</div> `
                 }
-                <div class="page-subtitle">${{ byok: 'Bring your own API keys', studio: 'Live transcript and answers with the provider you choose' }[this._mode] || 'Run models locally on your machine'}</div>
+                <div class="page-subtitle">
+                    ${{ studio: 'Live transcript and answers with the provider you choose' }[this._mode] || 'Run models locally on your machine'}
+                </div>
 
                 <!-- Cloud mode render branch intentionally disabled. -->
-                ${this._mode === 'byok' ? this._renderByokMode() : ''} ${this._mode === 'studio' ? this._renderStudioMode() : ''} ${this._mode === 'local' ? this._renderLocalMode() : ''}
+                ${this._mode === 'studio' ? this._renderStudioMode() : ''} ${this._mode === 'local' ? this._renderLocalMode() : ''}
             </div>
             ${this._mode === 'local' && this._showLocalHelp ? this._renderLocalHelp(closeIcon) : ''}
         `;
@@ -1455,7 +1301,7 @@ export class MainView extends LitElement {
                             <div class="help-section-title">Computer hanging or slow?</div>
                             <div class="help-section-text">
                                 Running models locally uses a lot of RAM and CPU. If your computer slows down or freezes, it's likely the LLM. Switch
-                                back to BYOK mode if you want to use a hosted provider instead.
+                                back to Studio if you want to use a hosted provider instead.
                             </div>
                         </div>
 
@@ -1463,10 +1309,10 @@ export class MainView extends LitElement {
                             class="help-cloud-btn"
                             @click=${() => {
                                 this._closeLocalHelp();
-                                this._saveMode('byok');
+                                this._saveMode('studio');
                             }}
                         >
-                            Switch to BYOK
+                            Switch to Studio
                         </button>
                     </div>
                 </section>

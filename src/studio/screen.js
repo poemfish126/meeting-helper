@@ -66,7 +66,7 @@ async function captureRegion() {
             webPreferences: { preload: path.join(__dirname, 'region-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
         });
         overlay.isStudioOverlay = true;
-        overlay.setContentProtection(true);
+        overlay.setContentProtection(require('../utils/window').isContentProtected());
         overlay.setAlwaysOnTop(true, 'screen-saver');
         overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
         await overlay.loadFile(path.join(__dirname, 'region.html'));

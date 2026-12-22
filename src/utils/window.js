@@ -4,6 +4,13 @@ const storage = require('../storage');
 const { describeActions, getDefaultKeybinds: defaultKeybinds } = require('./keybinds');
 
 let mouseEventsIgnored = false;
+// Read once at launch: changing the setting takes effect after a restart.
+let contentProtected = null;
+
+function isContentProtected() {
+    if (contentProtected === null) contentProtected = storage.getPreferences().hideFromScreenCapture !== false;
+    return contentProtected;
+}
 
 const DEFAULT_MAIN_WINDOW_SIZE = { width: 1100, height: 800 };
 const MIN_WINDOW_SIZE = { width: 700, height: 320 };
@@ -43,7 +50,7 @@ function createWindow(sendToRenderer, geminiSessionRef) {
         { useSystemPicker: true }
     );
 
-    mainWindow.setContentProtection(true);
+    mainWindow.setContentProtection(isContentProtected());
     applyWindowOpacity(mainWindow, storage.getPreferences().windowOpacity);
     if (process.platform === 'win32') {
         mainWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
@@ -278,7 +285,11 @@ function updateGlobalShortcuts(customKeybinds, mainWindow, sendToRenderer, gemin
     if (keybinds.toggleTransparency) {
         try {
             const registered = globalShortcut.register(keybinds.toggleTransparency, () => toggleSeeThrough(mainWindow, sendToRenderer));
-            console.log(registered ? `Registered toggleTransparency: ${keybinds.toggleTransparency}` : `Could not register toggleTransparency: ${keybinds.toggleTransparency} is in use`);
+            console.log(
+                registered
+                    ? `Registered toggleTransparency: ${keybinds.toggleTransparency}`
+                    : `Could not register toggleTransparency: ${keybinds.toggleTransparency} is in use`
+            );
         } catch (error) {
             console.error(`Failed to register toggleTransparency (${keybinds.toggleTransparency}):`, error);
         }
@@ -339,6 +350,8 @@ function setupWindowIpcHandlers(mainWindow, sendToRenderer, geminiSessionRef) {
         }
     });
 
+    ipcMain.handle('get-content-protection', () => isContentProtected());
+
     ipcMain.handle('set-window-opacity', (event, value) => {
         seeThrough = false;
         const opacity = applyWindowOpacity(mainWindow, value);
@@ -388,4 +401,5 @@ module.exports = {
     updateGlobalShortcuts,
     setupWindowIpcHandlers,
     toggleSeeThrough,
+    isContentProtected,
 };

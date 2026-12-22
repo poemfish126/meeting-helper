@@ -22,7 +22,7 @@ const DEFAULT_CREDENTIALS = {
 
 const DEFAULT_PREFERENCES = {
     customPrompt: '',
-    providerMode: 'byok',
+    providerMode: 'studio',
     selectedProfile: 'interview',
     selectedLanguage: 'en-US',
     selectedScreenshotInterval: '5',
@@ -33,6 +33,7 @@ const DEFAULT_PREFERENCES = {
     backgroundTransparency: 0.8,
     windowOpacity: 1,
     checkPermissionsOnStartup: true,
+    hideFromScreenCapture: true, // read when windows are created, so a change applies after restart
     googleSearchEnabled: false,
     localLlmModel: 'unsloth/Qwen3.5-4B-GGUF:Q4_K_M',
     whisperModel: 'tiny.en',
