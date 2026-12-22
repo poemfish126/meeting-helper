@@ -154,7 +154,7 @@ export class PromptsView extends LitElement {
     _save(changes = {}, message = 'Saved') {
         return this._run(async () => {
             this._draft = { ...this._draft, ...changes };
-            const { id, state } = await cheatingDaddy.studio.call('save-prompt', this._draft);
+            const { id, state } = await meetingHelper.studio.call('save-prompt', this._draft);
             this._draft = { ...this._draft, id };
             this.onStateChange(state);
             if (message) this._status = { text: message };
@@ -170,11 +170,11 @@ export class PromptsView extends LitElement {
 
     _addFiles() {
         return this._run(async () => {
-            const { added, errors, state } = await cheatingDaddy.studio.call('add-files');
+            const { added, errors, state } = await meetingHelper.studio.call('add-files');
             this.onStateChange(state);
             if (added.length) {
                 this._draft = { ...this._draft, fileIds: [...this._draft.fileIds, ...added] };
-                if (this._draft.id) this.onStateChange((await cheatingDaddy.studio.call('save-prompt', this._draft)).state);
+                if (this._draft.id) this.onStateChange((await meetingHelper.studio.call('save-prompt', this._draft)).state);
             }
             if (errors.length) this._status = { text: errors.join('\n'), error: true };
         });
@@ -247,7 +247,7 @@ export class PromptsView extends LitElement {
                                         draft.id && draft.id !== settings.promptId
                                             ? html`<button
                                                   class="button"
-                                                  @click=${async () => this.onStateChange(await cheatingDaddy.studio.call('update-settings', { promptId: draft.id }))}
+                                                  @click=${async () => this.onStateChange(await meetingHelper.studio.call('update-settings', { promptId: draft.id }))}
                                               >
                                                   Use this prompt
                                               </button>`
@@ -259,7 +259,7 @@ export class PromptsView extends LitElement {
                                                   class="button"
                                                   @click=${() =>
                                                       this._run(async () => {
-                                                          this.onStateChange(await cheatingDaddy.studio.call('delete-prompt', draft.id));
+                                                          this.onStateChange(await meetingHelper.studio.call('delete-prompt', draft.id));
                                                           this._draft = null;
                                                       })}
                                               >
@@ -286,7 +286,7 @@ export class PromptsView extends LitElement {
                                                 aria-label="Remove ${file.name}"
                                                 @click=${() =>
                                                     this._run(async () => {
-                                                        this.onStateChange(await cheatingDaddy.studio.call('remove-file', file.id));
+                                                        this.onStateChange(await meetingHelper.studio.call('remove-file', file.id));
                                                         this._draft = { ...this._draft, fileIds: this._draft.fileIds.filter(id => id !== file.id) };
                                                     })}
                                             >

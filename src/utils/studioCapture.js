@@ -79,7 +79,7 @@
                 await openMicrophone();
             } catch (error) {
                 temporaryMic = false;
-                cheatingDaddy.setStatus(`Microphone: ${error.message}`);
+                meetingHelper.setStatus(`Microphone: ${error.message}`);
             }
         } else if (!event.active && temporaryMic) {
             temporaryMic = false;
@@ -87,7 +87,7 @@
         }
     });
 
-    window.cheatingDaddy.studio = {
+    window.meetingHelper.studio = {
         call,
         start,
         stop,

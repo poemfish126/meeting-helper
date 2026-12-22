@@ -116,7 +116,7 @@ export class StudioSettingsView extends LitElement {
 
     async _update(changes) {
         try {
-            this.onStateChange(await cheatingDaddy.studio.call('update-settings', changes));
+            this.onStateChange(await meetingHelper.studio.call('update-settings', changes));
         } catch (error) {
             this._status = { text: error.message, error: true };
         }
@@ -135,7 +135,7 @@ export class StudioSettingsView extends LitElement {
         const key = input.value.trim();
         if (!key) return;
         input.value = '';
-        this.onStateChange(await cheatingDaddy.studio.call('set-key', id, key));
+        this.onStateChange(await meetingHelper.studio.call('set-key', id, key));
     }
 
     _renderKey(id, provider) {
@@ -158,7 +158,7 @@ export class StudioSettingsView extends LitElement {
                               provider.hasKey
                                   ? html`<span
                                         class="link"
-                                        @click=${async () => this.onStateChange(await cheatingDaddy.studio.call('set-key', id, ''))}
+                                        @click=${async () => this.onStateChange(await meetingHelper.studio.call('set-key', id, ''))}
                                         >Remove saved key</span
                                     >`
                                   : ''
@@ -280,7 +280,7 @@ export class StudioSettingsView extends LitElement {
                                       ?disabled=${this._busy}
                                       @click=${() =>
                                           this._run(async () => {
-                                              this._models = await cheatingDaddy.studio.call('list-models', provider.id);
+                                              this._models = await meetingHelper.studio.call('list-models', provider.id);
                                               this._status = { text: `${this._models.length} models loaded. Open the model field to choose one.` };
                                           })}
                                   >
@@ -293,7 +293,7 @@ export class StudioSettingsView extends LitElement {
                             ?disabled=${this._busy}
                             @click=${() =>
                                 this._run(async () => {
-                                    const { text, milliseconds } = await cheatingDaddy.studio.call('test-provider');
+                                    const { text, milliseconds } = await meetingHelper.studio.call('test-provider');
                                     this._status = { text: `Works: “${text}” in ${(milliseconds / 1000).toFixed(1)} s` };
                                 })}
                         >

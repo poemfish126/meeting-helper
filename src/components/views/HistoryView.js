@@ -283,7 +283,7 @@ export class HistoryView extends LitElement {
     async loadSessions() {
         try {
             this.loading = true;
-            this.sessions = await cheatingDaddy.storage.getAllSessions();
+            this.sessions = await meetingHelper.storage.getAllSessions();
         } catch (error) {
             console.error('Error loading sessions:', error);
             this.sessions = [];
@@ -295,7 +295,7 @@ export class HistoryView extends LitElement {
 
     async openSession(sessionId) {
         try {
-            const session = await cheatingDaddy.storage.getSession(sessionId);
+            const session = await meetingHelper.storage.getSession(sessionId);
             if (session) {
                 this.selectedSession = session;
                 this.selectedSessionId = sessionId;
@@ -459,7 +459,7 @@ export class HistoryView extends LitElement {
         const id = this.selectedSessionId;
         this.notesStatus = busyText;
         try {
-            const result = await cheatingDaddy.studio.call(channel, id);
+            const result = await meetingHelper.studio.call(channel, id);
             this.notesStatus = result ? doneText : '';
             if (channel === 'generate-notes' && this.selectedSessionId === id) {
                 this.selectedSession = { ...this.selectedSession, notes: result };

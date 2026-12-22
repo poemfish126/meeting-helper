@@ -46,18 +46,27 @@ const DEFAULT_LIMITS = {
 };
 
 // Get the config directory path based on OS
-function getConfigDir() {
+function configDirFor(name) {
     const platform = os.platform();
-    let configDir;
+    if (platform === 'win32') return path.join(os.homedir(), 'AppData', 'Roaming', name);
+    if (platform === 'darwin') return path.join(os.homedir(), 'Library', 'Application Support', name);
+    return path.join(os.homedir(), '.config', name);
+}
 
-    if (platform === 'win32') {
-        configDir = path.join(os.homedir(), 'AppData', 'Roaming', 'cheating-daddy-config');
-    } else if (platform === 'darwin') {
-        configDir = path.join(os.homedir(), 'Library', 'Application Support', 'cheating-daddy-config');
-    } else {
-        configDir = path.join(os.homedir(), '.config', 'cheating-daddy-config');
+let configDirMigrated = false;
+
+function getConfigDir() {
+    const configDir = configDirFor('meeting-helper-config');
+    // Settings, keys, history and downloaded models used to live under the app's old name.
+    if (!configDirMigrated) {
+        configDirMigrated = true;
+        const legacyDir = configDirFor('cheating-daddy-config');
+        try {
+            if (!fs.existsSync(configDir) && fs.existsSync(legacyDir)) fs.renameSync(legacyDir, configDir);
+        } catch (error) {
+            console.error('Could not move settings from', legacyDir, 'to', configDir, error.message);
+        }
     }
-
     return configDir;
 }
 

@@ -14,7 +14,7 @@ import { PermissionsView } from '../views/PermissionsView.js';
 
 const emptyStudioSession = () => ({ transcript: [], answers: [], speaking: {}, ptt: false, notice: '' });
 
-export class CheatingDaddyApp extends LitElement {
+export class MeetingHelperApp extends LitElement {
     static styles = css`
         * {
             box-sizing: border-box;
@@ -461,10 +461,10 @@ export class CheatingDaddyApp extends LitElement {
 
     async _checkForUpdates() {
         try {
-            this._localVersion = await cheatingDaddy.getVersion();
+            this._localVersion = await meetingHelper.getVersion();
             this.requestUpdate();
 
-            const res = await fetch('https://raw.githubusercontent.com/sohzm/cheating-daddy/refs/heads/master/package.json');
+            const res = await fetch('https://raw.githubusercontent.com/poemfish126/meeting-helper/refs/heads/master/package.json');
             if (!res.ok) return;
             const remote = await res.json();
             const remoteVersion = remote.version;
@@ -484,7 +484,7 @@ export class CheatingDaddyApp extends LitElement {
 
     async _loadFromStorage() {
         try {
-            const [config, prefs] = await Promise.all([cheatingDaddy.storage.getConfig(), cheatingDaddy.storage.getPreferences()]);
+            const [config, prefs] = await Promise.all([meetingHelper.storage.getConfig(), meetingHelper.storage.getPreferences()]);
 
             this.currentView = config.onboarded ? 'main' : 'onboarding';
             this.selectedProfile = prefs.selectedProfile || 'interview';
@@ -572,7 +572,7 @@ export class CheatingDaddyApp extends LitElement {
         this._studioPreparing = { label: 'Starting', percentage: null };
         this._studioSession = emptyStudioSession();
         try {
-            const { warnings } = await cheatingDaddy.studio.start();
+            const { warnings } = await meetingHelper.studio.start();
             this.statusText = '';
             this.startTime = Date.now();
             this.sessionActive = true;
@@ -654,11 +654,11 @@ export class CheatingDaddyApp extends LitElement {
             this._stopTimer();
             this.currentView = 'main';
             this._studioSession = emptyStudioSession();
-            await cheatingDaddy.studio.stop().catch(error => this.setStudioNotice(error.message));
+            await meetingHelper.studio.stop().catch(error => this.setStudioNotice(error.message));
             return;
         }
         if (this.currentView === 'assistant') {
-            cheatingDaddy.stopCapture();
+            meetingHelper.stopCapture();
             if (window.require) {
                 const { ipcRenderer } = window.require('electron');
                 await ipcRenderer.invoke('close-session');
@@ -691,14 +691,14 @@ export class CheatingDaddyApp extends LitElement {
     // ── Session start ──
 
     async handleStart() {
-        const prefs = await cheatingDaddy.storage.getPreferences();
+        const prefs = await meetingHelper.storage.getPreferences();
         // Every hosted session runs through Providers (Studio); only Local AI has its own pipeline.
         if (prefs.providerMode !== 'local') {
             await this.handleStudioStart();
             return;
         }
 
-        const success = await cheatingDaddy.initializeLocal(this.selectedProfile);
+        const success = await meetingHelper.initializeLocal(this.selectedProfile);
         if (!success) {
             const mainView = this.shadowRoot.querySelector('main-view');
             if (mainView && mainView.triggerApiKeyError) {
@@ -707,7 +707,7 @@ export class CheatingDaddyApp extends LitElement {
             return;
         }
 
-        cheatingDaddy.startCapture(this.selectedScreenshotInterval, this.selectedImageQuality);
+        meetingHelper.startCapture(this.selectedScreenshotInterval, this.selectedImageQuality);
         this.responses = [];
         this.currentResponseIndex = -1;
         this.startTime = Date.now();
@@ -717,13 +717,13 @@ export class CheatingDaddyApp extends LitElement {
     }
 
     async handleCancelLocalDownload() {
-        await cheatingDaddy.cancelLocalInitialization();
+        await meetingHelper.cancelLocalInitialization();
     }
 
     async handleAPIKeyHelp() {
         if (window.require) {
             const { ipcRenderer } = window.require('electron');
-            await ipcRenderer.invoke('open-external', 'https://cheatingdaddy.com/help/api-key');
+            await ipcRenderer.invoke('open-external', 'https://aistudio.google.com/apikey');
         }
     }
 
@@ -738,27 +738,27 @@ export class CheatingDaddyApp extends LitElement {
 
     async handleProfileChange(profile) {
         this.selectedProfile = profile;
-        await cheatingDaddy.storage.updatePreference('selectedProfile', profile);
+        await meetingHelper.storage.updatePreference('selectedProfile', profile);
     }
 
     async handleLanguageChange(language) {
         this.selectedLanguage = language;
-        await cheatingDaddy.storage.updatePreference('selectedLanguage', language);
+        await meetingHelper.storage.updatePreference('selectedLanguage', language);
     }
 
     async handleScreenshotIntervalChange(interval) {
         this.selectedScreenshotInterval = interval;
-        await cheatingDaddy.storage.updatePreference('selectedScreenshotInterval', interval);
+        await meetingHelper.storage.updatePreference('selectedScreenshotInterval', interval);
     }
 
     async handleImageQualityChange(quality) {
         this.selectedImageQuality = quality;
-        await cheatingDaddy.storage.updatePreference('selectedImageQuality', quality);
+        await meetingHelper.storage.updatePreference('selectedImageQuality', quality);
     }
 
     async handleLayoutModeChange(layoutMode) {
         this.layoutMode = layoutMode;
-        await cheatingDaddy.storage.updateConfig('layout', layoutMode);
+        await meetingHelper.storage.updateConfig('layout', layoutMode);
         this.requestUpdate();
     }
 
@@ -770,7 +770,7 @@ export class CheatingDaddyApp extends LitElement {
     }
 
     async handleSendText(message) {
-        const result = await window.cheatingDaddy.sendTextMessage(message);
+        const result = await window.meetingHelper.sendTextMessage(message);
         if (!result.success) {
             this.setStatus('Error sending message: ' + result.error);
         } else {
@@ -787,7 +787,7 @@ export class CheatingDaddyApp extends LitElement {
 
     handleOnboardingComplete() {
         this.currentView = 'main';
-        cheatingDaddy.storage.getPreferences().then(prefs => this._checkPermissions(prefs));
+        meetingHelper.storage.getPreferences().then(prefs => this._checkPermissions(prefs));
     }
 
     // On launch, open the Permissions page when macOS has not allowed the microphone or screen recording.
@@ -1059,7 +1059,7 @@ export class CheatingDaddyApp extends LitElement {
                     ${
                         this._updateAvailable
                             ? html`
-                                  <button class="update-btn" @click=${() => this.handleExternalLinkClick('https://cheatingdaddy.com/download')}>
+                                  <button class="update-btn" @click=${() => this.handleExternalLinkClick('https://github.com/poemfish126/meeting-helper/releases')}>
                                       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
                                           <path
                                               fill="none"
@@ -1174,4 +1174,4 @@ export class CheatingDaddyApp extends LitElement {
     }
 }
 
-customElements.define('cheating-daddy-app', CheatingDaddyApp);
+customElements.define('meeting-helper-app', MeetingHelperApp);

@@ -165,7 +165,7 @@ export class PermissionsView extends LitElement {
     connectedCallback() {
         super.connectedCallback();
         this._refresh();
-        cheatingDaddy.storage.getPreferences().then(prefs => (this._checkOnStartup = prefs.checkPermissionsOnStartup !== false));
+        meetingHelper.storage.getPreferences().then(prefs => (this._checkOnStartup = prefs.checkPermissionsOnStartup !== false));
         // Pick up changes made in System Settings as soon as the user comes back.
         window.addEventListener('focus', this._refresh);
         this._timer = setInterval(this._refresh, 2000);
@@ -193,7 +193,7 @@ export class PermissionsView extends LitElement {
 
     _setCheckOnStartup(enabled) {
         this._checkOnStartup = enabled;
-        cheatingDaddy.storage.updatePreference('checkPermissionsOnStartup', enabled);
+        meetingHelper.storage.updatePreference('checkPermissionsOnStartup', enabled);
     }
 
     _badge(value) {

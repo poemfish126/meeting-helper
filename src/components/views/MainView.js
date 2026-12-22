@@ -740,9 +740,9 @@ export class MainView extends LitElement {
     async _loadFromStorage() {
         try {
             const [config, prefs, creds] = await Promise.all([
-                cheatingDaddy.storage.getConfig(),
-                cheatingDaddy.storage.getPreferences(),
-                cheatingDaddy.storage.getCredentials().catch(() => ({})),
+                meetingHelper.storage.getConfig(),
+                meetingHelper.storage.getPreferences(),
+                meetingHelper.storage.getCredentials().catch(() => ({})),
             ]);
 
             // BYOK (Gemini Live) and Cloud were retired: anything but local now runs through Providers.
@@ -750,7 +750,7 @@ export class MainView extends LitElement {
             this._mode = storedMode === 'local' ? 'local' : 'studio';
 
             if (storedMode !== this._mode) {
-                await cheatingDaddy.storage.updatePreference('providerMode', this._mode);
+                await meetingHelper.storage.updatePreference('providerMode', this._mode);
             }
 
             // Load keys
@@ -902,7 +902,7 @@ export class MainView extends LitElement {
     async _saveMode(mode) {
         this._mode = mode;
         this._tokenError = false;
-        await cheatingDaddy.storage.updatePreference('providerMode', mode);
+        await meetingHelper.storage.updatePreference('providerMode', mode);
         this.requestUpdate();
     }
 
@@ -910,8 +910,8 @@ export class MainView extends LitElement {
         this._token = val;
         this._tokenError = false;
         try {
-            const creds = await cheatingDaddy.storage.getCredentials().catch(() => ({}));
-            await cheatingDaddy.storage.setCredentials({ ...creds, cloudToken: val });
+            const creds = await meetingHelper.storage.getCredentials().catch(() => ({}));
+            await meetingHelper.storage.setCredentials({ ...creds, cloudToken: val });
         } catch (e) {}
         this.requestUpdate();
     }
@@ -919,15 +919,15 @@ export class MainView extends LitElement {
     async _saveOpenaiKey(val) {
         this._openaiKey = val;
         try {
-            const creds = await cheatingDaddy.storage.getCredentials().catch(() => ({}));
-            await cheatingDaddy.storage.setCredentials({ ...creds, openaiKey: val });
+            const creds = await meetingHelper.storage.getCredentials().catch(() => ({}));
+            await meetingHelper.storage.setCredentials({ ...creds, openaiKey: val });
         } catch (e) {}
         this.requestUpdate();
     }
 
     async _saveLocalLlmModel(val) {
         this._localLlmModel = val;
-        await cheatingDaddy.storage.updatePreference('localLlmModel', val);
+        await meetingHelper.storage.updatePreference('localLlmModel', val);
         this.requestUpdate();
     }
 
@@ -944,7 +944,7 @@ export class MainView extends LitElement {
 
     async _saveWhisperModel(val) {
         this._whisperModel = val;
-        await cheatingDaddy.storage.updatePreference('whisperModel', val);
+        await meetingHelper.storage.updatePreference('whisperModel', val);
         this.requestUpdate();
     }
 
@@ -1113,8 +1113,8 @@ export class MainView extends LitElement {
                 <label class="form-label">Prompt</label>
                 <select
                     @change=${async event => {
-                        this.studioState = await cheatingDaddy.studio.call('update-settings', { promptId: event.target.value });
-                        cheatingDaddy.element()._studioState = this.studioState;
+                        this.studioState = await meetingHelper.studio.call('update-settings', { promptId: event.target.value });
+                        meetingHelper.element()._studioState = this.studioState;
                     }}
                 >
                     ${state.prompts.map(item => html`<option value=${item.id} ?selected=${item.id === prompt?.id}>${item.name}</option>`)}
@@ -1132,7 +1132,7 @@ export class MainView extends LitElement {
                 preparing
                     ? html`<div class="download-controls">
                           <span>${preparing.label}${Number.isFinite(preparing.percentage) ? ` ${preparing.percentage}%` : '…'}</span>
-                          <button class="download-cancel" @click=${() => cheatingDaddy.studio.call('cancel-start')}>Cancel</button>
+                          <button class="download-cancel" @click=${() => meetingHelper.studio.call('cancel-start')}>Cancel</button>
                       </div>`
                     : ''
             }

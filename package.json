@@ -53,5 +53,12 @@
         "@reforged/maker-appimage": "^5.0.0",
         "electron": "^30.0.5"
     },
-    "homepage": "https://cheatingdaddy.com"
+    "homepage": "https://github.com/poemfish126/meeting-helper",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/poemfish126/meeting-helper.git"
+    },
+    "bugs": {
+        "url": "https://github.com/poemfish126/meeting-helper/issues"
+    }
 }

@@ -218,7 +218,7 @@ function updateGlobalShortcuts(customKeybinds, mainWindow, sendToRenderer, gemin
 
                     // Use the new handleShortcut function
                     mainWindow.webContents.executeJavaScript(`
-                        cheatingDaddy.handleShortcut('${shortcutKey}');
+                        meetingHelper.handleShortcut('${shortcutKey}');
                     `);
                 } catch (error) {
                     console.error('Error handling next step shortcut:', error);

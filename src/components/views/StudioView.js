@@ -201,9 +201,9 @@ export class StudioView extends LitElement {
 
     async _call(channel, ...args) {
         try {
-            return await cheatingDaddy.studio.call(channel, ...args);
+            return await meetingHelper.studio.call(channel, ...args);
         } catch (error) {
-            if (!error.cancelled) cheatingDaddy.element().setStudioNotice(error.message);
+            if (!error.cancelled) meetingHelper.element().setStudioNotice(error.message);
             return null;
         }
     }
