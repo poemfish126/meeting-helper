@@ -2,6 +2,7 @@ if (require('electron-squirrel-startup')) {
     process.exit(0);
 }
 
+const path = require('node:path');
 const { app, BrowserWindow, shell, ipcMain } = require('electron');
 const { createWindow, updateGlobalShortcuts } = require('./utils/window');
 const { setupGeminiIpcHandlers, stopMacOSAudioCapture, sendToRenderer } = require('./utils/gemini');
@@ -20,6 +21,12 @@ function createMainWindow() {
 app.whenReady().then(async () => {
     // Initialize storage (checks version, resets if needed)
     storage.initializeStorage();
+
+    // In development the Dock shows Electron's default icon; use the app logo instead.
+    // Packaged builds get the icon from forge.config.js (src/assets/logo.icns).
+    if (process.platform === 'darwin' && !app.isPackaged) {
+        app.dock.setIcon(path.join(__dirname, 'assets', 'logo.png'));
+    }
 
     // Trigger screen recording permission prompt on macOS if not already granted
     if (process.platform === 'darwin') {
