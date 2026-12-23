@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const http = require('node:http');
-const { streamChat, listModels, PROVIDERS } = require('../src/studio/providers');
+const { streamChat, listModels, PROVIDERS, geminiGenerationConfig, isCurrentGemini } = require('../src/studio/providers');
 
 // Splits the response at awkward places: events and characters arrive in pieces on real networks.
 async function withServer(respond, run) {
@@ -191,4 +191,15 @@ test('every requested provider is available', () => {
         'qwen-code',
     ])
         assert.ok(PROVIDERS[id], id);
+});
+
+test('Load models offers Gemini 3.5 and later only', () => {
+    for (const id of ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-argon', 'gemini-3.10-pro']) assert.ok(isCurrentGemini(id), id);
+    for (const id of ['gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemma-3-27b-it'])
+        assert.ok(!isCurrentGemini(id), id);
+});
+
+test('Gemini 3 and later ask for low thinking; 2.5 sends no thinking level', () => {
+    assert.deepStrictEqual(geminiGenerationConfig('gemini-3.8-flash'), { generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } });
+    assert.deepStrictEqual(geminiGenerationConfig('gemini-2.5-flash'), {});
 });

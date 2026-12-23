@@ -1,5 +1,5 @@
 const { toWav16k } = require('./audio');
-const { httpError } = require('./providers');
+const { httpError, geminiGenerationConfig } = require('./providers');
 const runtime = require('../utils/native-ai-runtime');
 
 const STT_PROVIDERS = {
@@ -73,6 +73,7 @@ async function transcribe({ settings, key, pcm24k, signal }) {
                         ],
                     },
                 ],
+                ...geminiGenerationConfig(model),
             }),
             signal,
         });

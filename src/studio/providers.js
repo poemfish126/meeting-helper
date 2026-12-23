@@ -123,6 +123,12 @@ async function streamOpenAi(options, onDelta) {
     }
 }
 
+// Gemini 3 and later take a thinking level (2.5 takes a budget and rejects it). Low keeps live answers fast.
+const GEMINI_THINKING_LEVEL = /^gemini-([3-9]|\d{2,})(\.\d+)?-/;
+function geminiGenerationConfig(model) {
+    return GEMINI_THINKING_LEVEL.test(model) ? { generationConfig: { thinkingConfig: { thinkingLevel: 'low' } } } : {};
+}
+
 async function streamGemini({ model, key, baseUrl, system, messages, webSearch, signal }, onDelta) {
     const body = {
         systemInstruction: { parts: [{ text: system }] },
@@ -131,6 +137,7 @@ async function streamGemini({ model, key, baseUrl, system, messages, webSearch, 
             parts: [...(message.image ? [{ inlineData: { mimeType: 'image/jpeg', data: message.image } }] : []), { text: message.text }],
         })),
         ...(webSearch ? { tools: [{ google_search: {} }] } : {}),
+        ...geminiGenerationConfig(model),
     };
     const response = await fetch(`${baseUrl}/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
         method: 'POST',
@@ -253,6 +260,14 @@ async function streamChat(options, onText = () => {}) {
     return text;
 }
 
+// Load models offers Gemini 3.5 and later only; older ones are being retired. An ID typed by hand is still used as is.
+function isCurrentGemini(id) {
+    const match = /^gemini-(\d+)(?:\.(\d+))?-/.exec(id);
+    if (!match) return false;
+    const [major, minor] = [Number(match[1]), Number(match[2] || 0)];
+    return major > 3 || (major === 3 && minor >= 5);
+}
+
 async function listModels({ provider, key, baseUrl, signal }) {
     const definition = PROVIDERS[provider];
     if (!definition || !['openai', 'gemini', 'anthropic'].includes(definition.kind)) return [];
@@ -271,7 +286,8 @@ async function listModels({ provider, key, baseUrl, signal }) {
     if (definition.kind === 'gemini') {
         return (body.models || [])
             .filter(model => model.supportedGenerationMethods?.includes('generateContent'))
-            .map(model => model.name.replace(/^models\//, ''));
+            .map(model => model.name.replace(/^models\//, ''))
+            .filter(isCurrentGemini);
     }
     const list = body.data || body.models || (Array.isArray(body) ? body : []);
     return list
@@ -280,4 +296,4 @@ async function listModels({ provider, key, baseUrl, signal }) {
         .sort();
 }
 
-module.exports = { PROVIDERS, streamChat, listModels, readEvents, httpError };
+module.exports = { PROVIDERS, streamChat, listModels, readEvents, httpError, geminiGenerationConfig, isCurrentGemini };
