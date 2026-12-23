@@ -1,6 +1,8 @@
 import { html, css, LitElement } from '../../assets/lit-core-2.7.4.min.js';
 import { unifiedPageStyles } from './sharedPageStyles.js';
 
+const TYPE_ID = '__type-id__'; // model list entry that switches back to typing an ID
+
 const LANGUAGES = [
     ['auto', 'Detect automatically'],
     ['zh', 'Chinese'],
@@ -247,16 +249,31 @@ export class StudioSettingsView extends LitElement {
                     }
                     <div class="form-group">
                         <label class="form-label" for="model">Model</label>
-                        <input
-                            id="model"
-                            class="control"
-                            type="text"
-                            list="models"
-                            placeholder=${provider.defaultModel || (listable ? 'Load models or type an ID' : 'Default')}
-                            .value=${saved.model || ''}
-                            @change=${event => this._updateProvider({ model: event.target.value.trim() })}
-                        />
-                        <datalist id="models">${this._models.map(model => html`<option value=${model}></option>`)}</datalist>
+                        ${
+                            // A datalist filters its options by the text already in the field, so a saved model hid the loaded list.
+                            this._models.length
+                                ? html`<select
+                                      id="model"
+                                      class="control"
+                                      @change=${event => {
+                                          if (event.target.value === TYPE_ID) this._models = [];
+                                          else this._updateProvider({ model: event.target.value });
+                                      }}
+                                  >
+                                      ${[...new Set([saved.model || provider.defaultModel, ...this._models].filter(Boolean))]
+                                          .sort()
+                                          .map(model => html`<option value=${model} ?selected=${model === (saved.model || provider.defaultModel)}>${model}</option>`)}
+                                      <option value=${TYPE_ID}>Type a different ID…</option>
+                                  </select>`
+                                : html`<input
+                                      id="model"
+                                      class="control"
+                                      type="text"
+                                      placeholder=${provider.defaultModel || (listable ? 'Load models or type an ID' : 'Default')}
+                                      .value=${saved.model || ''}
+                                      @change=${event => this._updateProvider({ model: event.target.value.trim() })}
+                                  />`
+                        }
                     </div>
                     ${
                         provider.webSearch
@@ -281,7 +298,7 @@ export class StudioSettingsView extends LitElement {
                                       @click=${() =>
                                           this._run(async () => {
                                               this._models = await meetingHelper.studio.call('list-models', provider.id);
-                                              this._status = { text: `${this._models.length} models loaded. Open the model field to choose one.` };
+                                              this._status = { text: `${this._models.length} models loaded. Choose one in the model list.` };
                                           })}
                                   >
                                       Load models
