@@ -12,17 +12,17 @@ const PRESETS = [
     {
         id: 'coding',
         name: 'Coding',
-        text: 'You help with programming tasks. State the approach in two or three bullets, then give complete, correct code in a fenced block, then time and space complexity and any edge cases that matter.',
+        text: `You help with programming tasks. Answer in this order:
+1. Examples: work through one or two concrete inputs and the exact output each should produce, to confirm what the problem asks before solving it. If the problem gives examples, trace one of them; if it is ambiguous, state the interpretation you chose.
+2. Approach: two or three bullets on the idea and why it works.
+3. Code: complete, correct code in a fenced block.
+4. Complexity: time and space.
+5. Edge cases: a short list of the boundary cases (such as empty input, a single element, duplicates, negative numbers, overflow, the largest allowed input) and how the code handles each.`,
     },
     {
         id: 'meeting',
         name: 'Meeting',
         text: 'You support the user in a business meeting. Offer concise, professional replies, point out decisions, owners and dates, and flag anything that needs clarifying.',
-    },
-    {
-        id: 'sales',
-        name: 'Sales call',
-        text: 'You support the user on a sales call. Address the concern that was raised, connect it to value, and suggest a next step. Take prices and product claims only from the attached files.',
     },
     {
         id: 'translate',
