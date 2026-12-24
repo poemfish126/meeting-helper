@@ -224,6 +224,19 @@ class StudioSession {
         this.emit('ptt', { active: false });
     }
 
+    // Adds the end of the previous session's transcript when the prompt is switched mid-call,
+    // so the new prompt knows what was said just before. Entries keep their time and are marked carried.
+    carryOver(entries) {
+        if (this.closed) return;
+        const known = new Set(this.transcript.map(entry => entry.id));
+        const added = entries.filter(entry => entry.text && !known.has(entry.id)).map(entry => ({ ...entry, carried: true }));
+        if (!added.length) return;
+        this.transcript.push(...added);
+        this.transcript.sort((a, b) => a.timestamp - b.timestamp);
+        this.emit('transcript', { transcript: this.transcript });
+        this._save();
+    }
+
     _save() {
         this.save({
             transcript: this.transcript,

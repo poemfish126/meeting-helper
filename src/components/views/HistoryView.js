@@ -408,7 +408,9 @@ export class HistoryView extends LitElement {
                     <div class="message-row ${entry.speaker === 'me' ? 'user' : 'ai'}">
                         <div class="message">
                             <div class="message-body">${entry.text}</div>
-                            <div class="message-meta">${entry.speaker === 'me' ? 'Me' : 'Other'} · ${this.formatTime(entry.timestamp)}</div>
+                            <div class="message-meta">
+                                ${entry.speaker === 'me' ? 'Me' : 'Other'} · ${this.formatTime(entry.timestamp)}${entry.carried ? ' · from the previous session' : ''}
+                            </div>
                         </div>
                     </div>
                 `

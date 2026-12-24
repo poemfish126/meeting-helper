@@ -552,6 +552,11 @@ export class MeetingHelperApp extends LitElement {
         const session = this._studioSession;
         const update = changes => (this._studioSession = { ...session, ...changes });
         if (event.type === 'preparing') this._studioPreparing = event.done ? null : event;
+        // The prompt was switched mid-call: a new session starts with an empty view.
+        if (event.type === 'session') {
+            this._studioSession = { ...emptyStudioSession(), previousPromptName: event.previousPromptName };
+            return;
+        }
         if (event.type === 'transcript') update({ transcript: event.transcript });
         if (event.type === 'speaking') update({ speaking: { ...session.speaking, [event.speaker]: event.active } });
         if (event.type === 'ptt') update({ ptt: event.active });

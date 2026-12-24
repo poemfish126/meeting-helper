@@ -11,6 +11,7 @@ const { captureScreen, captureRegion, captureWithFingerprint, differs } = requir
 let session = null;
 let starting = null; // AbortController while a session is being prepared
 let screenshotTimer = null;
+const CARRY_MINUTES = 5; // transcript carried into the new session when the prompt is switched mid-call
 
 const mainWindow = () => BrowserWindow.getAllWindows().find(window => !window.isStudioOverlay);
 const emit = (type, payload) => {
@@ -48,6 +49,7 @@ function publicState() {
         files: knowledge.listFiles(),
         quickActions: Object.entries(QUICK_ACTIONS).map(([id, action]) => ({ id, title: action.title })),
         active: Boolean(session),
+        carryMinutes: CARRY_MINUTES,
     };
 }
 
@@ -74,10 +76,18 @@ async function startSession() {
         emit('preparing', { label: '', percentage: null, done: true });
     }
 
+    session = createSession(settings);
+    scheduleScreenshots();
+    return { id: session.id, promptName: session.prompt.name, sources: settings.sources };
+}
+
+// Builds a session for the active prompt and sends the audio to it. Events from a session that has
+// been replaced are dropped, so the last words of the previous session do not reach the new view.
+function createSession(settings) {
     const id = Date.now().toString();
     const prompt = store.activePrompt(settings);
     storage.saveSession(id, { promptName: prompt.name, customPrompt: prompt.text });
-    session = new StudioSession({
+    const created = new StudioSession({
         id,
         prompt,
         getSettings: store.getSettings,
@@ -91,12 +101,36 @@ async function startSession() {
             return streamChat({ ...store.chatOptions(), ...options }, onText);
         },
         captureScreen: () => captureScreen(mainWindow()),
-        emit,
+        emit: (type, payload) => {
+            if (session === created) emit(type, payload);
+        },
         save: data => storage.saveSession(id, data),
     });
     require('../utils/gemini').setAudioSink((speaker, pcm) => session?.feed(speaker, pcm));
+    return created;
+}
+
+// Ends the current session and goes on with another prompt in a new one, without stopping capture
+// or the speech engine. Both sessions are kept in History; the last minutes of the transcript carry over.
+async function switchPrompt(promptId) {
+    if (!session) throw new Error('No active session');
+    if (!store.listPrompts().some(prompt => prompt.id === promptId)) throw new Error('That prompt no longer exists');
+    store.updateSettings({ promptId });
+    const previous = session;
+    const switchedAt = Date.now();
+    const next = createSession(store.getSettings());
+    session = next;
     scheduleScreenshots();
-    return { id, promptName: prompt.name, sources: settings.sources };
+    emit('session', { id: next.id, promptName: next.prompt.name, previousPromptName: previous.prompt.name });
+
+    // Audio already goes to the new session; the previous one finishes transcribing its last words.
+    await previous.stop();
+    const cutoff = switchedAt - CARRY_MINUTES * 60 * 1000;
+    next.carryOver(previous.transcript.filter(entry => entry.timestamp >= cutoff));
+    if (previous.transcript.length && store.getSettings().autoNotes) {
+        generateNotes(previous.id).catch(error => console.error('Meeting notes failed:', error.message));
+    }
+    return publicState();
 }
 
 async function stopSession() {
@@ -169,7 +203,7 @@ function exportSession(saved) {
     if (saved.transcript?.length) {
         lines.push('## Transcript', '');
         for (const entry of saved.transcript) {
-            lines.push(`**${entry.speaker === 'me' ? 'Me' : 'Other'}** (${new Date(entry.timestamp).toLocaleTimeString()}): ${entry.text}`, '');
+            lines.push(`**${entry.speaker === 'me' ? 'Me' : 'Other'}** (${new Date(entry.timestamp).toLocaleTimeString()}${entry.carried ? ', from the previous session' : ''}): ${entry.text}`, '');
         }
     }
     if (saved.conversationHistory?.length) {
@@ -219,6 +253,7 @@ function setupStudioIpcHandlers() {
 
     handle('start', startSession);
     handle('stop', stopSession);
+    handle('switch-prompt', switchPrompt);
     handle('cancel-start', () => starting?.abort());
     handle('ask', ({ kind, text, withScreen }) => {
         if (!session) throw new Error('No active session');

@@ -167,3 +167,31 @@ test('stopping transcribes the last words', async () => {
     await session.stop();
     assert.equal(saved.transcript[0].text, 'final words');
 });
+
+test('a switched session carries the previous transcript in order, marked, once', async () => {
+    const { session, say, saved, requests } = createSession();
+    await say('them', 'Now a coding question', 2000);
+    const earlier = [
+        { id: '1000-them', speaker: 'them', text: 'Tell me about yourself', timestamp: 1000 },
+        { id: '1500-me', speaker: 'me', text: 'I build apps', timestamp: 1500 },
+    ];
+    session.carryOver(earlier);
+    session.carryOver(earlier);
+    assert.deepEqual(
+        saved.transcript.map(entry => [entry.text, Boolean(entry.carried)]),
+        [
+            ['Tell me about yourself', true],
+            ['I build apps', true],
+            ['Now a coding question', false],
+        ]
+    );
+    await session.ask({ text: 'solve it' });
+    assert.match(requests[0].messages.at(-1).text, /Tell me about yourself[\s\S]*Now a coding question/);
+});
+
+test('nothing is carried into a session that has stopped', async () => {
+    const { session, saved } = createSession();
+    await session.stop();
+    session.carryOver([{ id: '1-them', speaker: 'them', text: 'late', timestamp: 1 }]);
+    assert.equal(saved.transcript, undefined);
+});

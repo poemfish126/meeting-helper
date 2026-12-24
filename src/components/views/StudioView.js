@@ -96,6 +96,16 @@ export class StudioView extends LitElement {
         .speaker.me {
             color: var(--accent);
         }
+        .line.carried {
+            opacity: 0.6;
+        }
+        .divider {
+            font-size: var(--font-size-xs);
+            color: var(--text-secondary);
+            border-bottom: 1px solid var(--border-color, color-mix(in srgb, var(--text-primary) 15%, transparent));
+            padding-bottom: 4px;
+            margin-bottom: 4px;
+        }
         .row {
             display: flex;
             flex-wrap: wrap;
@@ -208,6 +218,28 @@ export class StudioView extends LitElement {
         }
     }
 
+    // Saves this session to History and goes on in a new one with the chosen prompt.
+    async _switchPrompt(promptId) {
+        if (promptId === this.state.settings.promptId) return;
+        const state = await this._call('switch-prompt', promptId);
+        if (state) this.onStateChange(state);
+    }
+
+    _renderTranscript(transcript) {
+        const carried = transcript.filter(entry => entry.carried).length;
+        const line = entry =>
+            html`<div class="line ${entry.carried ? 'carried' : ''}">
+                <span class="speaker ${entry.speaker}">${entry.speaker === 'me' ? 'Me' : 'Other'}</span>${entry.text}
+            </div>`;
+        if (!carried) return transcript.map(line);
+        return [
+            html`<div class="divider">From the previous session (${this.session.previousPromptName || 'earlier prompt'})</div>`,
+            ...transcript.filter(entry => entry.carried).map(line),
+            html`<div class="divider">This session</div>`,
+            ...transcript.filter(entry => !entry.carried).map(line),
+        ];
+    }
+
     async _setting(changes) {
         const state = await this._call('update-settings', changes);
         if (state) this.onStateChange(state);
@@ -293,16 +325,7 @@ export class StudioView extends LitElement {
                         ${visible.length ? visible.map(answer => this._renderAnswer(answer)) : html`<div class="empty">Answers appear here. Ask below, or let the assistant respond to the call.</div>`}
                     </div>
                     <div class="column transcript">
-                        ${
-                            transcript.length
-                                ? transcript.map(
-                                      entry =>
-                                          html`<div class="line">
-                                              <span class="speaker ${entry.speaker}">${entry.speaker === 'me' ? 'Me' : 'Other'}</span>${entry.text}
-                                          </div>`
-                                  )
-                                : html`<div class="empty">The live transcript appears here.</div>`
-                        }
+                        ${transcript.length ? this._renderTranscript(transcript) : html`<div class="empty">The live transcript appears here.</div>`}
                         ${speaking.them ? html`<div class="line"><span class="speaker">Other</span>…</div>` : ''}
                         ${speaking.me ? html`<div class="line"><span class="speaker me">Me</span>…</div>` : ''}
                     </div>
@@ -313,6 +336,14 @@ export class StudioView extends LitElement {
                 <div class="row">
                     ${actions.map(action => html`<button @click=${() => this._call('ask', { kind: action.id })}>${action.title}</button>`)}
                     <span class="spacer"></span>
+                    <label title="Saves this session to History and continues in a new one, with the last ${this.state.carryMinutes} minutes of the transcript">
+                        Prompt
+                        <select @change=${event => this._switchPrompt(event.target.value)}>
+                            ${(this.state.prompts || []).map(
+                                prompt => html`<option value=${prompt.id} ?selected=${prompt.id === settings.promptId}>${prompt.name}</option>`
+                            )}
+                        </select>
+                    </label>
                     <label>
                         Auto-answer
                         <select @change=${event => this._setting({ autoResponse: event.target.value })}>
