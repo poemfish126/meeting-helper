@@ -1,6 +1,7 @@
 const { Segmenter } = require('./audio');
 const { isQuestion, isEcho, selectKnowledge } = require('./text');
 const { QUICK_ACTIONS, NOTES_PROMPT, buildSystemPrompt } = require('./prompts');
+const { Translator } = require('./translation');
 
 const TRANSCRIPT_CHARS = 12000; // recent conversation sent with each question
 const TURNS = 6; // earlier questions and answers sent with each question
@@ -36,6 +37,28 @@ class StudioSession {
             }
         }, 500);
         this.idleTimer.unref?.();
+        this.translator = null;
+        this.translations = [];
+        if (getSettings().translate) this.setTranslate(true);
+    }
+
+    // The translation column: while it is on, every transcript line and every screenshot is translated.
+    // Turning it off keeps what was translated, so turning it on again only translates what is new.
+    setTranslate(on) {
+        if (this.closed || Boolean(on) === Boolean(this.translator)) return;
+        if (!on) {
+            this.translator.stop();
+            this.translations = this.translator.items;
+            this.translator = null;
+            return;
+        }
+        this.translator = new Translator({
+            chat: request => this.chat(request),
+            emit: this.emit,
+            save: translations => this.save({ translations }),
+            items: this.translations,
+        });
+        this.translator.addLines(this.transcript);
     }
 
     _createSegmenter(speaker) {
@@ -93,6 +116,7 @@ class StudioSession {
         this.transcript.sort((a, b) => a.timestamp - b.timestamp);
         this.emit('transcript', { transcript: this.transcript });
         this._save();
+        this.translator?.addLines([entry]);
         if (speaker === 'them' && !this.closed) this._maybeAutoRespond(text);
     }
 
@@ -137,6 +161,7 @@ class StudioSession {
             if (!screenshot && (withScreen || kind === 'screen' || (settings.useImage && kind !== 'followups')))
                 screenshot = await this.captureScreen();
             request.controller.signal.throwIfAborted();
+            if (screenshot) this.translator?.addImage(screenshot);
 
             answer.text = await this.chat({
                 ...this._buildRequest(question, screenshot, kind),
@@ -235,6 +260,7 @@ class StudioSession {
         this.transcript.sort((a, b) => a.timestamp - b.timestamp);
         this.emit('transcript', { transcript: this.transcript });
         this._save();
+        this.translator?.addLines(added);
     }
 
     _save() {
@@ -258,6 +284,7 @@ class StudioSession {
         const timeout = setTimeout(() => this.sttAbort.abort(), 15000);
         await Promise.allSettled([...this.pendingSpeech]);
         clearTimeout(timeout);
+        this.translator?.stop();
     }
 }
 

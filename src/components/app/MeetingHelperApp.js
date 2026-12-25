@@ -12,7 +12,7 @@ import { StudioSettingsView } from '../views/StudioSettingsView.js';
 import { PromptsView } from '../views/PromptsView.js';
 import { PermissionsView } from '../views/PermissionsView.js';
 
-const emptyStudioSession = () => ({ transcript: [], answers: [], speaking: {}, ptt: false, notice: '' });
+const emptyStudioSession = () => ({ transcript: [], answers: [], translations: [], speaking: {}, ptt: false, notice: '' });
 
 export class MeetingHelperApp extends LitElement {
     static styles = css`
@@ -557,7 +557,9 @@ export class MeetingHelperApp extends LitElement {
             this._studioSession = { ...emptyStudioSession(), previousPromptName: event.previousPromptName };
             return;
         }
+        if (event.type === 'state') this._studioState = event.state;
         if (event.type === 'transcript') update({ transcript: event.transcript });
+        if (event.type === 'translations') update({ translations: event.translations });
         if (event.type === 'speaking') update({ speaking: { ...session.speaking, [event.speaker]: event.active } });
         if (event.type === 'ptt') update({ ptt: event.active });
         if (event.type === 'error') update({ notice: event.message });

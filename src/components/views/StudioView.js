@@ -33,7 +33,11 @@ export class StudioView extends LitElement {
             flex-direction: column;
             gap: var(--space-md);
         }
-        .transcript {
+        .columns.translating {
+            grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 3fr);
+        }
+        .transcript,
+        .translation {
             border-left: 1px solid var(--border);
             padding-left: var(--space-md);
             gap: var(--space-sm);
@@ -98,6 +102,12 @@ export class StudioView extends LitElement {
         }
         .line.carried {
             opacity: 0.6;
+        }
+        .line.waiting {
+            color: var(--text-secondary);
+        }
+        .translation .answer-body {
+            font-size: var(--font-size-sm);
         }
         .divider {
             font-size: var(--font-size-xs);
@@ -184,11 +194,16 @@ export class StudioView extends LitElement {
             overflow-wrap: anywhere;
         }
         @media (max-width: 760px) {
-            .columns {
+            .columns,
+            .columns.translating {
                 grid-template-columns: 1fr;
                 grid-template-rows: 3fr 2fr;
             }
-            .transcript {
+            .columns.translating {
+                grid-template-rows: 3fr 2fr 2fr;
+            }
+            .transcript,
+            .translation {
                 border-left: none;
                 border-top: 1px solid var(--border);
                 padding: var(--space-sm) 0 0;
@@ -204,7 +219,7 @@ export class StudioView extends LitElement {
 
     constructor() {
         super();
-        this.session = { transcript: [], answers: [], speaking: {}, ptt: false, notice: '' };
+        this.session = { transcript: [], answers: [], translations: [], speaking: {}, ptt: false, notice: '' };
         this.state = null;
         this.onStateChange = () => {};
     }
@@ -240,6 +255,23 @@ export class StudioView extends LitElement {
         ];
     }
 
+    _renderTranslation(item) {
+        if (item.kind === 'image') {
+            return html`<div>
+                <div class="answer-title">Screenshot${item.status === 'pending' && !item.text ? ' — translating…' : ''}</div>
+                <div class="answer-body" data-translation=${item.id}></div>
+                ${item.error ? html`<div class="failed">${item.error}</div>` : ''}
+            </div>`;
+        }
+        return html`<div class="line ${item.carried ? 'carried' : ''} ${item.status === 'done' ? '' : 'waiting'}">
+            <span class="speaker ${item.speaker}">${item.speaker === 'me' ? '我' : '对方'}</span>${item.status === 'done'
+                ? item.text
+                : item.status === 'error'
+                  ? html`${item.source} <span class="failed">(${item.error})</span>`
+                  : html`${item.source} …`}
+        </div>`;
+    }
+
     async _setting(changes) {
         const state = await this._call('update-settings', changes);
         if (state) this.onStateChange(state);
@@ -251,6 +283,11 @@ export class StudioView extends LitElement {
         if (!text) return;
         input.value = '';
         this._call('ask', { kind: 'text', text });
+    }
+
+    _translateShortcut() {
+        const mac = navigator.platform.startsWith('Mac');
+        return mac ? 'Cmd+Ctrl+Shift+8' : 'Ctrl+Alt+Shift+8';
     }
 
     _region() {
@@ -273,6 +310,13 @@ export class StudioView extends LitElement {
             if (body && body.source !== answer.text) {
                 body.source = answer.text;
                 body.innerHTML = renderSafeMarkdown(answer.text);
+            }
+        }
+        for (const item of this.session.translations || []) {
+            const body = item.kind === 'image' && this.shadowRoot.querySelector(`[data-translation="${item.id}"]`);
+            if (body && body.source !== item.text) {
+                body.source = item.text;
+                body.innerHTML = renderSafeMarkdown(item.text);
             }
         }
         for (const column of this.shadowRoot.querySelectorAll('.column')) if (column.follow !== false) column.scrollTop = column.scrollHeight;
@@ -311,7 +355,7 @@ export class StudioView extends LitElement {
     }
 
     render() {
-        const { transcript, answers, speaking, ptt, notice } = this.session;
+        const { transcript, answers, translations = [], speaking, ptt, notice } = this.session;
         const settings = this.state?.settings;
         if (!settings) return '';
         const streaming = answers.some(answer => answer.status === 'streaming');
@@ -320,7 +364,7 @@ export class StudioView extends LitElement {
 
         return html`
             <div class="page">
-                <div class="columns">
+                <div class="columns ${settings.translate ? 'translating' : ''}">
                     <div class="column" aria-live="polite">
                         ${visible.length ? visible.map(answer => this._renderAnswer(answer)) : html`<div class="empty">Answers appear here. Ask below, or let the assistant respond to the call.</div>`}
                     </div>
@@ -329,6 +373,13 @@ export class StudioView extends LitElement {
                         ${speaking.them ? html`<div class="line"><span class="speaker">Other</span>…</div>` : ''}
                         ${speaking.me ? html`<div class="line"><span class="speaker me">Me</span>…</div>` : ''}
                     </div>
+                    ${settings.translate
+                        ? html`<div class="column translation" aria-label="Chinese translation">
+                              ${translations.length
+                                  ? translations.map(item => this._renderTranslation(item))
+                                  : html`<div class="empty">The transcript and screenshots appear here in Chinese.</div>`}
+                          </div>`
+                        : ''}
                 </div>
 
                 ${notice ? html`<div class="notice" role="status">${notice}</div>` : ''}
@@ -363,6 +414,14 @@ export class StudioView extends LitElement {
                         title="Attach the screen to every question"
                     >
                         Use image: ${settings.useImage ? 'on' : 'off'}
+                    </button>
+                    <button
+                        class=${settings.translate ? 'on' : ''}
+                        aria-pressed=${settings.translate}
+                        @click=${() => this._setting({ translate: !settings.translate })}
+                        title="Translate the transcript and screenshots into Chinese, in a column on the right (default shortcut ${this._translateShortcut()})"
+                    >
+                        Translate: ${settings.translate ? 'on' : 'off'}
                     </button>
                     <label>
                         Auto capture

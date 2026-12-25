@@ -14,6 +14,7 @@ const DEFAULTS = {
     autoFollowUps: false,
     autoNotes: true,
     useImage: false,
+    translate: false, // the Chinese translation column
     autoScreenshot: 0, // seconds, 0 = off
     webSearch: false,
     promptId: 'general',

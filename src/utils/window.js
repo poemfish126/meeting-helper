@@ -295,7 +295,7 @@ function updateGlobalShortcuts(customKeybinds, mainWindow, sendToRenderer, gemin
         }
     }
 
-    for (const action of ['pushToTalk', 'captureRegion']) {
+    for (const action of ['pushToTalk', 'captureRegion', 'toggleTranslate']) {
         if (!keybinds[action]) continue;
         try {
             const registered = globalShortcut.register(keybinds[action], () => require('../studio').handleShortcut(action));

@@ -16,6 +16,7 @@ const ACTIONS = [
     { key: 'pushToTalk', group: 'assistant', name: 'Push to Talk', button: '5' },
     { key: 'previousResponse', group: 'assistant', name: 'Previous Response', button: '6' },
     { key: 'nextResponse', group: 'assistant', name: 'Next Response', button: '7' },
+    { key: 'toggleTranslate', group: 'assistant', name: 'Show or Hide Translation', button: '8' },
     { key: 'scrollUp', group: 'assistant', name: 'Scroll Response Up', button: 'Up' },
     { key: 'scrollDown', group: 'assistant', name: 'Scroll Response Down', button: 'Down' },
     { key: 'toggleVisibility', group: 'window', name: 'Show or Hide Window', button: '1' },

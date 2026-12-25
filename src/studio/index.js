@@ -191,7 +191,14 @@ async function askAboutRegion(text) {
 
 const isActive = () => Boolean(session);
 
+function setTranslate(on) {
+    store.updateSettings({ translate: on });
+    session?.setTranslate(on);
+    emit('state', { state: publicState() });
+}
+
 function handleShortcut(action) {
+    if (action === 'toggleTranslate') return setTranslate(!store.getSettings().translate);
     if (!session) return;
     if (action === 'pushToTalk') session.togglePushToTalk();
     if (action === 'captureRegion') askAboutRegion().catch(error => emit('error', { message: error.message }));
@@ -229,6 +236,7 @@ function setupStudioIpcHandlers() {
     handle('update-settings', changes => {
         store.updateSettings(changes);
         if ('autoScreenshot' in changes) scheduleScreenshots();
+        if ('translate' in changes) session?.setTranslate(changes.translate);
         return publicState();
     });
     handle('set-key', (id, key) => {
