@@ -1,6 +1,6 @@
 const { Segmenter } = require('./audio');
 const { isQuestion, isEcho, selectKnowledge } = require('./text');
-const { QUICK_ACTIONS, NOTES_PROMPT, buildSystemPrompt } = require('./prompts');
+const { QUICK_ACTIONS, NOTES_PROMPT, buildSystemPrompt, buildMeetingContext, parseParticipants } = require('./prompts');
 const { Translator } = require('./translation');
 
 const TRANSCRIPT_CHARS = 12000; // recent conversation sent with each question
@@ -208,7 +208,8 @@ class StudioSession {
         // A summary needs the whole conversation; other answers need the recent part.
         const recent = kind === 'summary' ? transcript : transcript.slice(-TRANSCRIPT_CHARS);
         messages.push({ role: 'user', text: recent ? `<transcript>\n${recent}\n</transcript>\n\n${question}` : question, image });
-        return { system: buildSystemPrompt(this.prompt, files), messages };
+        const context = buildMeetingContext({ participants: parseParticipants(this.getSettings().participants) });
+        return { system: buildSystemPrompt(this.prompt, files, context), messages };
     }
 
     cancel() {
@@ -288,8 +289,8 @@ class StudioSession {
     }
 }
 
-function buildNotesRequest(transcript) {
-    return { system: NOTES_PROMPT, messages: [{ role: 'user', text: `<transcript>\n${formatTranscript(transcript)}\n</transcript>` }] };
+function buildNotesRequest(transcript, context = '') {
+    return { system: context ? `${NOTES_PROMPT}\n\n${context}` : NOTES_PROMPT, messages: [{ role: 'user', text: `<transcript>\n${formatTranscript(transcript)}\n</transcript>` }] };
 }
 
 module.exports = { StudioSession, buildNotesRequest, formatTranscript };

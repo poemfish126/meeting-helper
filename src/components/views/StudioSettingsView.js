@@ -415,6 +415,21 @@ export class StudioSettingsView extends LitElement {
                             <option value="me" ?selected=${settings.sources === 'me'}>Only me (microphone)</option>
                         </select>
                     </div>
+                    <div class="form-group">
+                        <label class="form-label" for="participants">Meeting participants</label>
+                        <textarea
+                            id="participants"
+                            class="control"
+                            rows="2"
+                            placeholder="Priya Shah, Wei Chen, Marco"
+                            .value=${settings.participants || ''}
+                            @change=${event => this._update({ participants: event.target.value })}
+                        ></textarea>
+                    </div>
+                    <div class="form-help">
+                        Names separated by commas or lines. They help speech recognition spell names and let the assistant tell who
+                        said what and who owns an action item. Changes apply to the next question.
+                    </div>
                     <div class="form-help">
                         Use headphones when listening to both, so the microphone does not pick up the other side. Tell participants when you
                         transcribe a call; many places require their consent.

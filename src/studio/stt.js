@@ -49,7 +49,10 @@ const cleanTranscript = text =>
         .replace(/\s+/g, ' ')
         .trim();
 
-async function transcribe({ settings, key, pcm24k, signal }) {
+// Speech recognition spells names better when it is told them; Whisper reads a short prompt.
+const namesHint = names => (names?.length ? `Participants: ${names.join(', ')}.`.slice(0, 600) : '');
+
+async function transcribe({ settings, key, pcm24k, signal, names = [] }) {
     const { provider, language } = settings;
     const definition = STT_PROVIDERS[provider];
     if (!definition) throw new Error('Choose a transcription provider first');
@@ -57,7 +60,7 @@ async function transcribe({ settings, key, pcm24k, signal }) {
     const model = settings.model || definition.model;
 
     if (provider === 'gemini') {
-        const hint = language && language !== 'auto' ? ` The language is ${language}.` : '';
+        const hint = (language && language !== 'auto' ? ` The language is ${language}.` : '') + (names.length ? ` Names that may be spoken: ${names.join(', ')}.` : '');
         const response = await fetch(`${definition.baseUrl}/models/${encodeURIComponent(model)}:generateContent`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
@@ -92,12 +95,15 @@ async function transcribe({ settings, key, pcm24k, signal }) {
         url = `${local.url}/inference`;
         form.append('temperature', '0.0');
         form.append('language', language || 'auto');
-        if (language === 'zh') form.append('prompt', '以下是普通话的句子。'); // steers the output to simplified characters and punctuation
+        // The Chinese sentence steers the output to simplified characters and punctuation.
+        const prompt = [language === 'zh' ? '以下是普通话的句子。' : '', namesHint(names)].filter(Boolean).join(' ');
+        if (prompt) form.append('prompt', prompt);
     } else {
         const baseUrl = (definition.editableUrl ? settings.baseUrl : definition.baseUrl).replace(/\/+$/, '');
         url = `${baseUrl}/audio/transcriptions`;
         form.append('model', model);
         if (language && language !== 'auto') form.append('language', language);
+        if (names.length) form.append('prompt', namesHint(names));
         if (key) headers.Authorization = `Bearer ${key}`;
     }
     const response = await fetch(url, { method: 'POST', headers, body: form, signal });

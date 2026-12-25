@@ -4,7 +4,7 @@ const store = require('./store');
 const knowledge = require('./knowledge');
 const { PROVIDERS, streamChat, listModels } = require('./providers');
 const { STT_PROVIDERS, transcribe, startLocalWhisper, stopLocalWhisper, checkStt } = require('./stt');
-const { QUICK_ACTIONS } = require('./prompts');
+const { QUICK_ACTIONS, buildMeetingContext, parseParticipants } = require('./prompts');
 const { StudioSession, buildNotesRequest } = require('./session');
 const { captureScreen, captureRegion, captureWithFingerprint, differs } = require('./screen');
 
@@ -86,15 +86,15 @@ async function startSession() {
 function createSession(settings) {
     const id = Date.now().toString();
     const prompt = store.activePrompt(settings);
-    storage.saveSession(id, { promptName: prompt.name, customPrompt: prompt.text });
+    storage.saveSession(id, { promptName: prompt.name, customPrompt: prompt.text, participants: parseParticipants(settings.participants) });
     const created = new StudioSession({
         id,
         prompt,
         getSettings: store.getSettings,
         loadFiles: knowledge.readFiles,
         transcribe: (pcm24k, abort) => {
-            const { stt } = store.getSettings();
-            return transcribe({ settings: stt, key: store.getKey(stt.provider), pcm24k, signal: abort });
+            const { stt, participants } = store.getSettings();
+            return transcribe({ settings: stt, key: store.getKey(stt.provider), pcm24k, signal: abort, names: parseParticipants(participants) });
         },
         chat: request => {
             const { onText, ...options } = request;
@@ -151,7 +151,11 @@ async function stopSession() {
 async function generateNotes(id) {
     const saved = storage.getSession(id);
     if (!saved?.transcript?.length) throw new Error('This session has no transcript');
-    const notes = await streamChat({ ...store.chatOptions(), ...buildNotesRequest(saved.transcript), webSearch: false });
+    const context = buildMeetingContext({
+        date: new Date(saved.createdAt || Number(id) || Date.now()),
+        participants: saved.participants || parseParticipants(store.getSettings().participants),
+    });
+    const notes = await streamChat({ ...store.chatOptions(), ...buildNotesRequest(saved.transcript, context), webSearch: false });
     storage.saveSession(id, { notes });
     emit('notes', { id, notes });
     return notes;

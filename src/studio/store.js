@@ -10,6 +10,7 @@ const DEFAULTS = {
     providers: {}, // id -> { model, baseUrl, command, responsePath }
     stt: { provider: 'local', model: '', localModel: 'small', baseUrl: '', language: 'auto' },
     sources: 'both', // both | them | me
+    participants: '', // names on the call, for the prompt and speech recognition
     autoResponse: 'question', // off | question | pause
     autoFollowUps: false,
     autoNotes: true,

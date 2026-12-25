@@ -195,3 +195,21 @@ test('nothing is carried into a session that has stopped', async () => {
     session.carryOver([{ id: '1-them', speaker: 'them', text: 'late', timestamp: 1 }]);
     assert.equal(saved.transcript, undefined);
 });
+
+test('the meeting date and the listed participants reach the system prompt', async () => {
+    const { session, requests } = createSession({ participants: 'Priya Shah, Wei Chen\nPriya Shah；Marco' });
+    await session.ask({ text: 'Who owns the migration?' });
+    const context = requests[0].system.match(/<meeting_context>[\s\S]*<\/meeting_context>/)[0];
+    assert.match(context, /Meeting date: \w+day, /);
+    assert.match(context, /Participants: Priya Shah, Wei Chen, Marco\n/);
+    assert.match(context, /"Me" is the user/);
+    await session.stop();
+});
+
+test('without participants the context still gives the date and who Me and Other are', async () => {
+    const { session, requests } = createSession();
+    await session.ask({ text: 'Anything?' });
+    assert.match(requests[0].system, /<meeting_context>\nMeeting date: [\s\S]*"Other" is anyone else[^\n]*\n<\/meeting_context>/);
+    assert.doesNotMatch(requests[0].system, /Participants:/);
+    await session.stop();
+});
