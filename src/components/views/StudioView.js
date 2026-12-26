@@ -140,6 +140,10 @@ export class StudioView extends LitElement {
             border-color: var(--accent);
             color: var(--accent);
         }
+        button.command {
+            font-family: var(--font-mono);
+            letter-spacing: 0.02em;
+        }
         button.recording {
             border-color: var(--danger);
             color: var(--danger);
@@ -291,6 +295,34 @@ export class StudioView extends LitElement {
         this._call('ask', { kind: 'text', text });
     }
 
+    // A command from the prompt's <commands> section. One that takes an argument (such as
+    // REVIEW_CODE: <code>) uses the question box, or the clipboard when the box is empty, so
+    // pasted code keeps its line breaks.
+    _runCommand(command) {
+        let text = command.name;
+        let title = command.name;
+        if (command.argument) {
+            const input = this.shadowRoot.querySelector('#question');
+            let value = input.value.trim();
+            if (!value) {
+                try {
+                    value = window.require('electron').clipboard.readText().trim();
+                } catch {
+                    value = '';
+                }
+            }
+            if (!value) {
+                meetingHelper.element().setStudioNotice(`${command.name} needs the ${command.argument}: copy it, or type it in the box, then press the button again.`);
+                return;
+            }
+            input.value = '';
+            const lines = value.split('\n').length;
+            text = `${command.name}: ${lines > 1 ? `\n${value}` : value}`;
+            title = `${command.name} (${lines > 1 ? `${lines} lines` : value.slice(0, 60)})`;
+        }
+        this._call('ask', { kind: 'text', text, title });
+    }
+
     _translateShortcut() {
         const mac = navigator.platform.startsWith('Mac');
         return mac ? 'Cmd+Ctrl+Shift+8' : 'Ctrl+Alt+Shift+8';
@@ -367,6 +399,7 @@ export class StudioView extends LitElement {
         const streaming = answers.some(answer => answer.status === 'streaming');
         const visible = answers.filter(answer => answer.status !== 'cancelled' || answer.text);
         const actions = (this.state.quickActions || []).filter(action => action.id !== 'screen');
+        const commands = (this.state.prompts || []).find(prompt => prompt.id === settings.promptId)?.commands || [];
 
         return html`
             <div class="page">
@@ -389,6 +422,22 @@ export class StudioView extends LitElement {
                 </div>
 
                 ${notice ? html`<div class="notice" role="status">${notice}</div>` : ''}
+                ${commands.length
+                    ? html`<div class="row" aria-label="Commands from this prompt">
+                          ${commands.map(
+                              command =>
+                                  html`<button
+                                      class="command"
+                                      @click=${() => this._runCommand(command)}
+                                      title="${command.description}${command.aliases.length ? ` (also: ${command.aliases.join(', ')})` : ''}${command.argument
+                                          ? ` — uses the text in the box below, or the clipboard`
+                                          : ''}"
+                                  >
+                                      ${command.name}${command.argument ? '…' : ''}
+                                  </button>`
+                          )}
+                      </div>`
+                    : ''}
 
                 <div class="row">
                     ${actions.map(action => html`<button @click=${() => this._call('ask', { kind: action.id })}>${action.title}</button>`)}

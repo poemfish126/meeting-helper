@@ -4,7 +4,7 @@ const store = require('./store');
 const knowledge = require('./knowledge');
 const { PROVIDERS, streamChat, listModels } = require('./providers');
 const { STT_PROVIDERS, transcribe, startLocalWhisper, stopLocalWhisper, checkStt } = require('./stt');
-const { QUICK_ACTIONS, buildMeetingContext, parseParticipants } = require('./prompts');
+const { QUICK_ACTIONS, buildMeetingContext, parseParticipants, parseCommands } = require('./prompts');
 const { StudioSession, buildNotesRequest } = require('./session');
 const { captureScreen, captureRegion, captureWithFingerprint, differs } = require('./screen');
 
@@ -45,7 +45,7 @@ function publicState() {
             needsKey: id !== 'local',
             hasKey: Boolean(store.getKey(id)),
         })),
-        prompts: store.listPrompts(settings),
+        prompts: store.listPrompts(settings).map(prompt => ({ ...prompt, commands: parseCommands(prompt.text) })),
         files: knowledge.listFiles(),
         quickActions: Object.entries(QUICK_ACTIONS).map(([id, action]) => ({ id, title: action.title })),
         active: Boolean(session),
@@ -267,9 +267,9 @@ function setupStudioIpcHandlers() {
     handle('stop', stopSession);
     handle('switch-prompt', switchPrompt);
     handle('cancel-start', () => starting?.abort());
-    handle('ask', ({ kind, text, withScreen }) => {
+    handle('ask', ({ kind, text, withScreen, title }) => {
         if (!session) throw new Error('No active session');
-        return session.ask({ kind, text, withScreen });
+        return session.ask({ kind, text, withScreen, title: typeof title === 'string' ? title.slice(0, 200) : '' });
     });
     handle('ask-region', askAboutRegion);
     handle('cancel', () => session?.cancel());
