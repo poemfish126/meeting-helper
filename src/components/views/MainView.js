@@ -1122,6 +1122,20 @@ export class MainView extends LitElement {
                 <div class="form-hint">${link('prompts', 'Edit prompts and files')}</div>
             </div>
             <div class="form-group">
+                <label class="form-label" for="participants">Meeting participants</label>
+                <textarea
+                    id="participants"
+                    rows="2"
+                    placeholder="Priya Shah, Wei Chen, Marco"
+                    .value=${state.settings.participants || ''}
+                    @change=${async event => {
+                        this.studioState = await meetingHelper.studio.call('update-settings', { participants: event.target.value });
+                        meetingHelper.element()._studioState = this.studioState;
+                    }}
+                ></textarea>
+                <div class="form-hint">Optional. Names separated by commas help transcription spell them and tell who said what.</div>
+            </div>
+            <div class="form-group">
                 <label class="form-label">Answers: ${provider.label}${model ? ` · ${model}` : ''}</label>
                 <label class="form-label">Transcription: ${stt.label}</label>
                 <div class="form-hint">${missingKey ? 'Add an API key to start. ' : ''}${link('studio-settings', 'Change providers')}</div>

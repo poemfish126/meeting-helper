@@ -178,6 +178,12 @@ export class StudioView extends LitElement {
             font-size: var(--font-size-sm);
             padding: 0 12px;
         }
+        input.participants {
+            flex: 0 1 200px;
+            min-width: 120px;
+            height: 30px;
+            font-size: var(--font-size-xs);
+        }
         .send {
             height: 36px;
             background: var(--accent);
@@ -278,7 +284,7 @@ export class StudioView extends LitElement {
     }
 
     _send() {
-        const input = this.shadowRoot.querySelector('input');
+        const input = this.shadowRoot.querySelector('#question');
         const text = input.value.trim();
         if (!text) return;
         input.value = '';
@@ -291,7 +297,7 @@ export class StudioView extends LitElement {
     }
 
     _region() {
-        const input = this.shadowRoot.querySelector('input');
+        const input = this.shadowRoot.querySelector('#question');
         const text = input.value.trim();
         input.value = '';
         this._call('ask-region', text);
@@ -387,6 +393,15 @@ export class StudioView extends LitElement {
                 <div class="row">
                     ${actions.map(action => html`<button @click=${() => this._call('ask', { kind: action.id })}>${action.title}</button>`)}
                     <span class="spacer"></span>
+                    <input
+                        class="participants"
+                        type="text"
+                        aria-label="Meeting participants"
+                        placeholder="Participants: Priya, Wei…"
+                        title="Names on the call, separated by commas. They help transcription spell them and tell who said what; used from the next question."
+                        .value=${settings.participants || ''}
+                        @change=${event => this._setting({ participants: event.target.value })}
+                    />
                     <label title="Saves this session to History and continues in a new one, with the last ${this.state.carryMinutes} minutes of the transcript">
                         Prompt
                         <select @change=${event => this._switchPrompt(event.target.value)}>
@@ -440,6 +455,7 @@ export class StudioView extends LitElement {
                 </div>
                 <div class="row">
                     <input
+                        id="question"
                         type="text"
                         aria-label="Question"
                         placeholder="Ask anything…"
