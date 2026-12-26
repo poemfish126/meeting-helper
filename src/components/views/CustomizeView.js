@@ -221,8 +221,8 @@ export class CustomizeView extends LitElement {
         this.isRestoring = false;
         this.clearStatusMessage = '';
         this.clearStatusType = '';
-        this.backgroundTransparency = 0.8;
-        this.windowOpacity = 1;
+        this.backgroundTransparency = 1;
+        this.windowOpacity = 0.8;
         this.hideFromScreenCapture = true;
         this._hideFromScreenCaptureAtLaunch = true;
         this.fontSize = 20;
@@ -240,8 +240,8 @@ export class CustomizeView extends LitElement {
         try {
             const [prefs, keybinds] = await Promise.all([meetingHelper.storage.getPreferences(), meetingHelper.storage.getKeybinds()]);
             this.googleSearchEnabled = prefs.googleSearchEnabled ?? true;
-            this.backgroundTransparency = prefs.backgroundTransparency ?? 0.8;
-            this.windowOpacity = prefs.windowOpacity ?? 1;
+            this.backgroundTransparency = prefs.backgroundTransparency ?? 1;
+            this.windowOpacity = prefs.windowOpacity ?? 0.8;
             this.hideFromScreenCapture = prefs.hideFromScreenCapture !== false;
             this._hideFromScreenCaptureAtLaunch = window.require
                 ? await window.require('electron').ipcRenderer.invoke('get-content-protection')
@@ -505,8 +505,8 @@ export class CustomizeView extends LitElement {
                 selectedImageQuality: 'medium',
                 audioMode: 'speaker_only',
                 fontSize: 20,
-                backgroundTransparency: 0.8,
-                windowOpacity: 1,
+                backgroundTransparency: 1,
+                windowOpacity: 0.8,
                 hideFromScreenCapture: true,
                 googleSearchEnabled: false,
                 theme: 'dark',

@@ -30,8 +30,8 @@ const DEFAULT_PREFERENCES = {
     advancedMode: false,
     audioMode: 'speaker_only',
     fontSize: 20,
-    backgroundTransparency: 0.8,
-    windowOpacity: 1,
+    backgroundTransparency: 1,
+    windowOpacity: 0.8,
     checkPermissionsOnStartup: true,
     hideFromScreenCapture: true, // read when windows are created, so a change applies after restart
     googleSearchEnabled: false,

@@ -106,12 +106,12 @@ const MIN_OPACITY = 0.2; // below this the window is too faint to find again
 let seeThrough = false; // toggled by the shortcut, not saved
 
 function applyWindowOpacity(window, value) {
-    const opacity = Math.min(1, Math.max(MIN_OPACITY, Number(value) || 1));
+    const opacity = Math.min(1, Math.max(MIN_OPACITY, Number(value) || 0.8));
     if (!window.isDestroyed()) window.setOpacity(opacity); // no effect on Linux
     return opacity;
 }
 
-// The shortcut switches between fully opaque and the saved opacity (60% if none is saved).
+// The shortcut switches between fully opaque and the saved opacity (60% if the saved one is 100%).
 function toggleSeeThrough(window, sendToRenderer) {
     const saved = Number(storage.getPreferences().windowOpacity) || 1;
     seeThrough = !seeThrough;

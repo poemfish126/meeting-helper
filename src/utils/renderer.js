@@ -981,7 +981,7 @@ const theme = {
         };
     },
 
-    applyBackgrounds(backgroundColor, alpha = 0.8) {
+    applyBackgrounds(backgroundColor, alpha = 1) {
         const root = document.documentElement;
         const baseRgb = this.hexToRgb(backgroundColor);
 
@@ -1016,7 +1016,7 @@ const theme = {
         root.style.setProperty('--scrollbar-background', bgBase);
     },
 
-    apply(themeName, alpha = 0.8) {
+    apply(themeName, alpha = 1) {
         const colors = this.get(themeName);
         this.current = themeName;
         const root = document.documentElement;
@@ -1061,7 +1061,7 @@ const theme = {
         try {
             const prefs = await storage.getPreferences();
             const themeName = prefs.theme || 'dark';
-            const alpha = prefs.backgroundTransparency ?? 0.8;
+            const alpha = prefs.backgroundTransparency ?? 1;
             this.apply(themeName, alpha);
             return themeName;
         } catch (err) {
